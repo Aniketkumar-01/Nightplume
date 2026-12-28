@@ -92,7 +92,7 @@ def main():
     if not BACKUP.exists():
         tags = github("api", "--paginate", f"repos/{REPO}/releases?per_page=100", "--jq",
                       ".[] | select(.draft == false) | .tag_name").splitlines()
-        if set(tags) - {"v0.1.0", "v0.2.0", "preview-rewards-1"}:
+        if set(tags) - {"v0.1.0", "v0.2.0", "preview-rewards-1", "preview-builds-1"}:
             raise SystemExit(f"Restore the original release key at {BACKUP}. Refusing to generate a replacement.")
 
     keytool = tool("keytool", "Microsoft.OpenJDK.21", [

@@ -18,7 +18,7 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix ".dev"
+            applicationIdSuffix = project.hasProperty("nightplumeBuildPreview") ? ".dev.builds" : ".dev"
         }
         release {
             minifyEnabled false

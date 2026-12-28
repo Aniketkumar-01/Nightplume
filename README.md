@@ -8,7 +8,7 @@ An unofficial, offline-first companion for global Neverness to Everness players.
 
 [Nightplume releases](https://github.com/Aniketkumar-01/Nightplume/releases)
 
-The [rewards preview](https://github.com/Aniketkumar-01/Nightplume/releases/tag/preview-rewards-1) is a temporary Android debug build called Nightplume Dev. It installs separately from the older APKs. Each installation has its own progress. Keep the old copy until you have transferred any records you need.
+The [Builds preview](https://github.com/Aniketkumar-01/Nightplume/releases/tag/preview-builds-1) installs separately as Nightplume Builds. It uses a temporary debug key. Keep your existing copy until you have moved any records you need. The HTML demo includes a pair of sample Blackbird builds.
 
 For future signed Android releases use **Nightplume-vX.Y.Z.apk** from v0.2.1 onward. Download the newer signed APK and tap Update. Android keeps the installed app's local data. Only use APKs from this repository's releases.
 
@@ -19,6 +19,7 @@ The HTML preview uses sample entries. The iOS simulator requires a Mac and Xcode
 ## Using the app
 
 - Use the five illustrated shortcuts on Home to open Characters, Calendar, Exploration, Records and Guides. Today shows your daily tasks, upcoming deadlines, estimated pulls and tracked characters. Events shows upcoming deadlines. Progress shows your totals, roster, exploration and best run. Back returns to your previous position.
+- In Builds, add a setup and duplicate it to compare two gear choices for the same character. Copy stats omits your private notes and profile. The [Neverless feature inventory](docs/neverless.md) explains which game files power the offline gear suggestions and which features would require approval.
 - Search 27 entries by name, filter by rank or Esper type and sort by level or name. Save a level to add an entry to Mine. Open a character to create a build or edit the first matching note. Save level changes before opening the separate build editor.
 - Calendar shows Global events with source links and your saved reward progress. You can add personal deadlines for events and banners by local end time. Expired entries stay at the bottom of Calendar. Today highlights the next two deadlines. Tap one to see the end time and any notes you added. Changes to a player region do not adjust deadlines or daily resets.
 - Exploration stores the area names and percentages you enter. Records compares scores and clear times within Current and Previous. Starting a new phase replaces Previous after confirmation.

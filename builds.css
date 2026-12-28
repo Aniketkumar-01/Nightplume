@@ -1,0 +1,181 @@
+.buildTop,
+.buildHeading,
+.buildActions,
+.kit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.buildTop .primary {
+  width: auto;
+  min-height: 44px;
+  padding: 0 15px;
+  gap: 6px;
+  font-size: 17px;
+}
+.buildTop svg,
+.buildActions svg,
+.buildHeading .text svg {
+  width: 16px;
+  height: 16px;
+}
+.buildCard {
+  background: #171e2d;
+  border-radius: 19px;
+  padding: 16px 16px 3px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.buildHeading {
+  margin-bottom: 14px;
+}
+.buildHeading > div {
+  flex: 1;
+  min-width: 0;
+}
+.buildHeading h2 {
+  font-size: 25px;
+  margin: 0 0 2px;
+}
+.buildHeading > div span {
+  color: #c7b5ff;
+  font-size: 13px;
+}
+.buildHeading .sigil {
+  height: 50px;
+  width: 50px;
+}
+.kit {
+  font-size: 14px;
+  margin: 8px 0;
+  align-items: baseline;
+}
+.kit b {
+  font-weight: 550;
+  text-align: right;
+}
+.buildCard small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.buildStats,
+.statFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 7px;
+}
+.buildStats {
+  padding: 14px 0 6px;
+  margin: 14px 0 5px;
+  border-top: 1px solid var(--line);
+}
+.buildStats strong {
+  display: block;
+  font-size: 18px;
+  color: #ffda83;
+  line-height: 1.5;
+}
+.buildStats > div:nth-child(n + 4) strong {
+  color: #e8ecfa;
+}
+.buildActions {
+  flex-wrap: wrap;
+  gap: 0 5px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.buildActions .text {
+  font-size: 13px;
+  gap: 5px;
+  min-height: 46px;
+  padding: 0;
+}
+.buildCard summary {
+  color: #c5cee0;
+  cursor: pointer;
+  padding: 12px 0 4px;
+  font-size: 13px;
+}
+.buildCard .note {
+  white-space: pre-wrap;
+}
+.statFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.startBuild {
+  padding: 22px 18px;
+}
+.startBuild p {
+  color: #e8ecfa;
+  max-width: 250px;
+}
+.startBuild .text {
+  background: #151b32;
+  padding: 0 10px;
+  margin: 0;
+  color: #d4c5ff;
+}
+.compare {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.compare th,
+.compare td {
+  padding: 12px 2px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.compare th:first-child {
+  text-align: left;
+  color: #c5cee0;
+  width: 23%;
+  font-weight: 500;
+}
+.compare thead th {
+  color: #ffda83;
+}
+.compare tr:nth-child(-n + 2) td:empty {
+  border-bottom: 1px solid var(--line);
+}
+.compare tbody tr:nth-child(-n + 2) td {
+  font-size: 12px;
+  vertical-align: top;
+}
+.compare .gain {
+  color: #98efdc;
+}
+.compare .loss {
+  color: #ffb69f;
+}
+.variantName {
+  color: #d7c8ff;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 370px) {
+  .buildCard {
+    padding: 13px 11px 2px;
+  }
+  .buildActions svg {
+    display: none;
+  }
+  .compare {
+    font-size: 12px;
+  }
+  .statFields label {
+    font-size: 12px;
+  }
+}
+.compare th:first-child {
+  width: 26%;
+  font-size: 12px;
+}
+@media (max-width: 370px) {
+  .compare th:first-child {
+    font-size: 11px;
+  }
+}

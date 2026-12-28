@@ -24,6 +24,17 @@ import { fillMeter } from "./meter.js";
 import { poster, portrait, toolArt } from "./artwork.js";
 import "./style.css";
 import "./dashboard.css";
+import "./builds.css";
+import gear from "./data/gear.json";
+import {
+  stats,
+  display,
+  compare,
+  present,
+  matches,
+  summary as buildSummary,
+} from "./builds.js";
+import { Columns2, ClipboardList } from "lucide";
 import {
   CalendarDays,
   MapPinned,
@@ -622,26 +633,239 @@ function previewIncome() {
     )
   );
 }
-function builds() {
+function buildForm(p) {
+  const picker = (label, key, items) =>
+    field(
+      label,
+      key,
+      p[key],
+      'maxlength="80" autocomplete="off" list="list-' + key + '"',
+    ) +
+    '<datalist id="list-' +
+    key +
+    '">' +
+    items
+      .map((item) => '<option value="' + esc(item) + '"></option>')
+      .join("") +
+    "</datalist>";
   return (
-    "<h1>Builds</h1>" +
-    rosterSummary() +
-    head("Build notes") +
-    empty("Plan each character’s Arc, stats and upgrades.") +
-    btn("plan", "Add build " + icon(Plus), "primary") +
-    data.plans
-      .map(
-        (p, i) =>
-          head(esc(p.name), btn("plan:" + i, "Edit", "text")) +
-          "<small>" +
-          esc(p.arc || "No Arc selected") +
-          '</small><p class="note">' +
-          esc(p.notes) +
-          "</p>",
+    picker("Character", "name", catalog.map((c) => c.name).sort()).replace(
+      'maxlength="80"',
+      'required pattern=".*[^ ].*" maxlength="60"',
+    ) +
+    field(
+      "Build name (optional)",
+      "label",
+      p.label,
+      'maxlength="36" placeholder="e.g. Boss fights"',
+    ) +
+    picker("Arc", "arc", Object.values(gear.arcs)) +
+    picker("Cartridge", "set", Object.values(gear.sets)) +
+    '<div class="statFields">' +
+    stats
+      .map(([k, label, unit]) =>
+        field(
+          label + (unit ? " (%)" : ""),
+          k,
+          p[k],
+          'type="number" min="0" max="9999999" step="' +
+            (unit ? "0.01" : "1") +
+            '" inputmode="' +
+            (unit ? "decimal" : "numeric") +
+            '" placeholder="—"',
+        ),
       )
       .join("") +
+    "</div>" +
+    '<label>Private notes<textarea name="notes" maxlength="2000">' +
+    esc(p.notes || "") +
+    "</textarea></label>"
+  );
+}
+function buildCard(p, i) {
+  const c = catalog.find((c) => c.name.toLowerCase() === p.name.toLowerCase());
+  const known = stats.filter(([k]) => present(p[k]));
+  const peers = matches(data.plans, p);
+  return (
+    '<div class="buildCard"><div class="buildHeading">' +
+    (c ? badge(c) : icon(Swords)) +
+    "<div><h2>" +
+    esc(p.name) +
+    "</h2><span>" +
+    esc(p.label || "Build " + (i + 1)) +
+    "</span></div>" +
+    btn("plan:" + i, icon(Pencil) + " Edit", "text") +
+    "</div>" +
+    (p.arc
+      ? '<div class="kit"><small>Arc</small><b>' + esc(p.arc) + "</b></div>"
+      : "") +
+    (p.set
+      ? '<div class="kit"><small>Cartridge</small><b>' +
+        esc(p.set) +
+        "</b></div>"
+      : "") +
+    (known.length
+      ? '<div class="buildStats">' +
+        known
+          .map(
+            ([k, label, u]) =>
+              "<div><small>" +
+              label +
+              "</small><strong>" +
+              display(p[k], u) +
+              "</strong></div>",
+          )
+          .join("") +
+        "</div>"
+      : "") +
+    (p.notes
+      ? '<details><summary>Private notes</summary><p class="note">' +
+        esc(p.notes) +
+        "</p></details>"
+      : "") +
+    '<div class="buildActions">' +
+    btn("variant:" + i, icon(Copy) + " Duplicate", "text") +
+    (peers.length
+      ? btn("compare:" + i, icon(Columns2) + " Compare", "text")
+      : "") +
+    btn("copyBuild:" + i, icon(ClipboardList) + " Copy stats", "text") +
+    "</div></div>"
+  );
+}
+function builds() {
+  const plans = data.plans;
+  return (
+    '<div class="buildTop"><h1>Builds</h1>' +
+    btn("plan", icon(Plus) + " Add build", "primary") +
+    "</div>" +
+    (plans.length
+      ? plans.map(buildCard).join("") +
+        empty(
+          "Duplicate a build to try different gear. Copy stats leaves out your notes and profile.",
+        )
+      : '<div class="profileBanner startBuild"><div><h2>Compare your gear</h2><p>Save your current stats, duplicate the build and change the gear to see the difference.</p>' +
+        btn(
+          "example",
+          "See a Blackbird example " + icon(ChevronRight),
+          "text",
+        ) +
+        "</div></div>") +
+    rosterSummary() +
+    head("Equipment data") +
+    empty(
+      Object.keys(gear.arcs).length +
+        " Arcs and " +
+        Object.keys(gear.sets).length +
+        " Cartridges · English v" +
+        esc(gear.version) +
+        ". Type a name or enter your own.",
+    ) +
+    link("https://docs.neverless.moe/files", "Game files · Neverless") +
     resources()
   );
+}
+const samples = [
+  {
+    name: "Blackbird",
+    label: "Current",
+    arc: "Crime and Punishment",
+    set: "Lost Radiance",
+    atk: 2280,
+    rate: 64.5,
+    damage: 186,
+    hp: 16420,
+    def: 798,
+    awaken: 0,
+    notes: "Compare CRIT Rate after changing modules.",
+  },
+  {
+    name: "Blackbird",
+    label: "New modules",
+    arc: "Crime and Punishment",
+    set: "Lost Radiance",
+    atk: 2210,
+    rate: 75.2,
+    damage: 172,
+    hp: 16420,
+    def: 822,
+    awaken: 0,
+    notes: "",
+  },
+];
+function comparison(index) {
+  const example = index === -1,
+    plans = example ? samples : data.plans;
+  const left = plans[example ? 0 : index],
+    peers = matches(plans, left);
+  const name = (i) => plans[i].label || "Build " + (i + 1);
+  const table = (i) => {
+    const right = plans[i];
+    const rows = compare(left, right);
+    const row = (label, a, b, change = "", tone = "") =>
+      '<tr><th scope="row">' +
+      label +
+      "</th><td>" +
+      esc(a) +
+      "</td><td>" +
+      esc(b) +
+      '</td><td class="' +
+      tone +
+      '">' +
+      change +
+      "</td></tr>";
+    return (
+      '<table class="compare"><thead><tr><th>Stat</th><th>A</th><th>B</th><th>B − A</th></tr></thead><tbody>' +
+      row("Arc", left.arc || "—", right.arc || "—") +
+      row("Cartridge", left.set || "—", right.set || "—") +
+      rows
+        .filter((r) => r.a !== "—" || r.b !== "—")
+        .map((r) =>
+          row(
+            r.key === "awaken" ? "Awaken" : r.label,
+            r.a,
+            r.b,
+            r.change,
+            r.delta > 0 ? "gain" : r.delta < 0 ? "loss" : "",
+          ),
+        )
+        .join("") +
+      "</tbody></table>" +
+      empty(
+        rows.some((r) => r.delta !== null)
+          ? "pp = percentage points. A dash means a stat is missing."
+          : "Enter the same stat in both builds to see the difference.",
+      )
+    );
+  };
+  modal(
+    esc(left.name),
+    (example ? empty("Example builds · sample values") : "") +
+      '<p class="variantName">A · ' +
+      esc(name(plans.indexOf(left))) +
+      "</p>" +
+      '<label>B · Compare with<select name="alternate">' +
+      peers
+        .map(
+          (j) =>
+            '<option value="' +
+            j +
+            '">' +
+            esc(name(j)) +
+            " (#" +
+            (j + 1) +
+            ")</option>",
+        )
+        .join("") +
+      "</select></label>" +
+      '<div id="statTable" aria-live="polite">' +
+      table(peers[0]) +
+      "</div>",
+    () => {},
+    "Done",
+  );
+  dlg.querySelector("select").onchange = (e) => {
+    $("#statTable").innerHTML = table(+e.target.value);
+  };
 }
 function guides() {
   return (
@@ -1220,19 +1444,48 @@ document.addEventListener("click", async (e) => {
         () => data.tasks.splice(i, 1),
         "Remove",
       );
+    case "compare":
+      return comparison(i);
+    case "example":
+      return comparison(-1);
+    case "copyBuild": {
+      const text = buildSummary(data.plans[i]),
+        button = e.target.closest("button");
+      try {
+        if (preview) await navigator.clipboard.writeText(text);
+        else await Clipboard.write({ string: text });
+        const prev = button.innerHTML;
+        button.innerHTML = icon(Check) + " Copied";
+        setTimeout(() => {
+          button.innerHTML = prev;
+        }, 1800);
+      } catch {
+        modal(
+          "Copy stats",
+          "<textarea readonly>" + esc(text) + "</textarea>",
+          () => {},
+          "Done",
+        );
+      }
+      return;
+    }
+    case "variant":
     case "plan": {
-      const preset = arg?.startsWith("new-");
+      const preset = arg?.startsWith("new-"),
+        duplicate = op === "variant";
+      const old = data.plans[i];
       const plan = preset
         ? { name: catalog[Number(arg.slice(4))].name }
-        : data.plans[i] || {};
-      const editing = !!arg && !preset;
+        : duplicate
+          ? {
+              ...old,
+              label: (old.label || "Build " + (i + 1)).slice(0, 29) + " copy",
+            }
+          : old || {};
+      const editing = !!arg && !preset && !duplicate;
       return modal(
-        editing ? "Edit build" : "Add build",
-        field("Character", "name", plan.name) +
-          field("Arc", "arc", plan.arc, 'maxlength="80"') +
-          '<label>Stats, gear and goals<textarea name="notes" maxlength="2000">' +
-          esc(plan.notes || "") +
-          "</textarea></label>",
+        editing ? "Edit build" : duplicate ? "Duplicate build" : "Add build",
+        buildForm(plan),
         (v) => {
           if (v.name) data.plans[editing ? i : data.plans.length] = v;
         },
@@ -1725,11 +1978,7 @@ function demo() {
     Skia: 25,
   };
   data.plans = [
-    {
-      name: "Blackbird",
-      arc: "Crime and Punishment",
-      notes: "Compare CRIT Rate after changing modules.",
-    },
+    ...samples.map((p) => ({ ...p })),
     { name: "Daffodill", arc: "", notes: "Test a faster break rotation." },
   ];
   data.calendar = [

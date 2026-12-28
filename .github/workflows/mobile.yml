@@ -59,45 +59,46 @@ jobs:
           if-no-files-found: error
 
       - name: Verify the separate development APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish rewards preview'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish builds preview'
         run: |
-          (cd android && bash gradlew assembleDebug)
+          sed -i -e "s/Nightplume Dev/Nightplume Builds/g" -e "s/global\.dev</global.dev.builds</g" android/app/src/debug/res/values/strings.xml
+          (cd android && bash gradlew assembleDebug -PnightplumeBuildPreview)
           tools="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")"
           mkdir preview
-          apk=preview/Nightplume-Rewards-preview.apk
+          apk=preview/Nightplume-Builds-preview.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
           "$tools/apksigner" verify "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/preview.txt"
-          grep -F "package: name='app.hethereau.nightplume.global.dev'" "$RUNNER_TEMP/preview.txt"
-          cp bundle/files/*-preview.html preview/Nightplume-Rewards-preview.html
+          grep -F "package: name='app.hethereau.nightplume.global.dev.builds'" "$RUNNER_TEMP/preview.txt"
+          cp bundle/files/*-preview.html preview/Nightplume-Builds-preview.html
           (cd preview && sha256sum *.apk *.html > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish rewards preview'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish builds preview'
         with:
-          name: Nightplume-Rewards
+          name: Nightplume-Builds
           path: preview/
           if-no-files-found: error
 
-  rewards-preview:
+  builds-preview:
     needs: android
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish rewards preview'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish builds preview'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Nightplume-Rewards
+          name: Nightplume-Builds
           path: preview
       - name: Publish the testing build and verify both downloads
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create preview-rewards-1 --target "$GITHUB_SHA" --prerelease \
-            --title "Nightplume · Rewards preview" \
-            --notes "Unofficial NTE Global companion. Pulls now estimates free limited pulls. See the current patch, adjust a next-patch scenario, and mark rewards as collected in Calendar. Estimates can change. No account access or automatic claims. Android testing build installs separately as Nightplume Dev with a temporary debug key. Progress stays in that installation and is lost on uninstall. The HTML demo uses sample entries. No permanent signing setup is needed." preview/*
-          gh release download preview-rewards-1 -D check
+          gh release create preview-builds-1 --target "$GITHUB_SHA" --prerelease \
+            --title "Nightplume · Builds preview" \
+            --notes "Nightplume is an unofficial NTE companion. Save, duplicate and compare builds, then copy gear and stats without private notes. Includes offline English gear names from Neverless game files. No API key or live player lookup. Try the sample Blackbird comparison in Builds. Nightplume Builds installs separately with a temporary Android debug key. Data stays in each installation. The HTML demo uses sample entries." preview/*
+          gh release download preview-builds-1 -D check
           (cd check && sha256sum -c SHA256SUMS.txt)
 
   ios:

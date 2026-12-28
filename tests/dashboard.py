@@ -59,7 +59,19 @@ with sync_playwright() as pw:
   event.click();click('Mark all collected')
   assert 'Collected' in event.inner_text()
   home();p.locator('.tools').wait_for()
-  quick('Add build');fill('name','My build');save()
+  quick('Add build');fill('name','My build');fill('rate',62.5);fill('atk',2300);fill('notes','my own notes');save()
+  target=p.locator('.buildCard').filter(has_text='My build')
+  target.get_by_text('Duplicate',exact=True).click()
+  assert p.locator('[name=rate]').input_value()=='62.5'
+  assert p.locator('#list-arc option').count()>=55
+  fill('rate',71.6);fill('atk',2180);fill('label','Alternate');save()
+  target.first.get_by_text('Compare',exact=True).click()
+  assert '+9.1 pp' in p.locator('.compare').inner_text()
+  assert '-120' in p.locator('.compare').inner_text()
+  click('Done')
+  target.last.get_by_text('Edit',exact=True).click()
+  assert p.locator('[name=notes]').input_value()=='my own notes'
+  save()
   assert 'Test arc' in p.text_content('main')
   quick('Add event');fill('name','Test event');p.select_option('[name=kind]','Banners');save()
   click('Events');assert 'Test event' not in p.text_content('main')
@@ -72,6 +84,9 @@ with sync_playwright() as pw:
   assert 'Run A' in p.text_content('main')
   p.wait_for_timeout(180);p.reload();p.locator('.tools').wait_for()
   assert 'Daily test' in p.text_content('main')
+  click('Builds');assert target.count()==2
+  assert 'Alternate' in target.last.inner_text()
+  home()
   for t,v in [('Exploration','67%'),('Calendar','Revised banner'),('Characters','64'),('Records','Run A')]:
    open1(t)
    if t=='Records':click('Previous')
