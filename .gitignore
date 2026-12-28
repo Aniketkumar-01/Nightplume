@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env*
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
+.DS_Store
+*.apk
+*.ipa
+.preview/
+
+# Private correspondence and local configuration
+docs/request.md
+*.pem
+*.key
+*.p8
+*.pfx
+local.properties

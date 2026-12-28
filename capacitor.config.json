@@ -1,0 +1,7 @@
+{
+  "appId": "app.hethereau.nightplume",
+  "appName": "Nightplume",
+  "webDir": "dist",
+  "android": { "adjustMarginsForEdgeToEdge": "force" },
+  "backgroundColor": "#0c1019"
+}

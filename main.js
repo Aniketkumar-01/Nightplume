@@ -1,0 +1,1173 @@
+import { Clipboard } from "@capacitor/clipboard";
+import { Preferences } from "@capacitor/preferences";
+import {
+  day,
+  stats,
+  initial,
+  catalog,
+  types,
+  roster,
+  remaining,
+  events,
+  best,
+} from "./model.js";
+import { drawMeter } from "./meter.js";
+import "./style.css";
+import "./dashboard.css";
+import {
+  CalendarDays,
+  MapPinned,
+  UsersRound,
+  Swords,
+  ChevronLeft,
+  Search,
+  Trophy,
+  Clock3,
+  Gem,
+  Award,
+  CircleCheck,
+  ChevronRight,
+  Plus,
+  Check,
+  Trash2,
+  ArrowUpRight,
+  Copy,
+  X,
+  Settings2,
+  Undo2,
+  createElement,
+  Orbit,
+  Sparkles,
+  BookOpen,
+  Pencil,
+  Feather,
+  Shield,
+  Mountain,
+  Star,
+} from "lucide";
+const preview = import.meta.env.MODE === "preview";
+let page = "",
+  category = "All",
+  phase = "Current",
+  filters = { scope: "All", order: "High", type: "", search: "" };
+let queue = Promise.resolve();
+const $ = (s) => document.querySelector(s);
+const key = "nightplume-v1";
+let data = initial(),
+  tab = 0,
+  pool = 0,
+  today = day();
+const tabs = ["Home", "Pulls", "Builds", "Profile"];
+const tabsArt = [
+  [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><path d="M9 23 22 10 36 23 34 36Q34 40 30 40H26V32Q26 27 22 27Q18 27 18 32V40H14Q10 40 10 36Z" fill="#768198"/>\n<path d="M2 23Q10 18 16 8Q18 4 24 4L31 5Q32 6 30 7L25 10Q31 19 41 23Q43 25 39 26Q22 22 5 27Q0 27 2 23Z" fill="#9ba5b8" stroke="#0b0f19" stroke-width="2.2"/>\n<path d="M12 17Q21 15 29 16L32 19Q21 18 9 21Z" fill="#10131e"/>\n<path d="M35 8Q36 14 41 15Q36 16 35 22Q34 16 29 15Q34 14 35 8Z" fill="#a3adbf"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><path d="M9 23 22 10 36 23 34 36Q34 40 30 40H26V32Q26 27 22 27Q18 27 18 32V40H14Q10 40 10 36Z" fill="#9d82f0"/>\n<path d="M2 23Q10 18 16 8Q18 4 24 4L31 5Q32 6 30 7L25 10Q31 19 41 23Q43 25 39 26Q22 22 5 27Q0 27 2 23Z" fill="#cfbdff" stroke="#0b0f19" stroke-width="2.2"/>\n<path d="M12 17Q21 15 29 16L32 19Q21 18 9 21Z" fill="#10131e"/>\n<path d="M35 8Q36 14 41 15Q36 16 35 22Q34 16 29 15Q34 14 35 8Z" fill="#ffcf4b"/></svg>',
+  ],
+  [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><path d="M29 8A15 15 0 1 0 32 30Q38 24 36 18L29 17 26 13Z" fill="#768198"/>\n<path d="M10 17Q12 11 18 10" stroke="#9ba5b8" fill="none" stroke-width="3.1" stroke-linecap="round"/>\n<path d="M5 27Q20 38 36 26L32 33 36 38Q36 40 33 40H9Q6 40 6 38L10 33Z" fill="#9ba5b8" stroke="#0b0f19" stroke-width="2.2" stroke-linejoin="round"/>\n<path d="M21 12Q22 20 29 21Q22 22 21 30Q20 22 13 21Q20 20 21 12Z" fill="#10131e"/>\n<path d="M33 1Q34 9 41 10Q34 11 33 19Q32 11 25 10Q32 9 33 1Z" fill="#a3adbf"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><path d="M29 8A15 15 0 1 0 32 30Q38 24 36 18L29 17 26 13Z" fill="#9d82f0"/>\n<path d="M10 17Q12 11 18 10" stroke="#cfbdff" fill="none" stroke-width="3.1" stroke-linecap="round"/>\n<path d="M5 27Q20 38 36 26L32 33 36 38Q36 40 33 40H9Q6 40 6 38L10 33Z" fill="#cfbdff" stroke="#0b0f19" stroke-width="2.2" stroke-linejoin="round"/>\n<path d="M21 12Q22 20 29 21Q22 22 21 30Q20 22 13 21Q20 20 21 12Z" fill="#10131e"/>\n<path d="M33 1Q34 9 41 10Q34 11 33 19Q32 11 25 10Q32 9 33 1Z" fill="#ffcf4b"/></svg>',
+  ],
+  [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><g transform="rotate(-9 21 23)"><path d="M10 5H30Q34 5 34 10V38H10Q4 38 4 32V11Q4 5 10 5Z" fill="#768198"/>\n<path d="M11 30H35V35H11Q6 32.5 11 30Z" fill="#0b0f19"/>\n<path d="M10 9V26" stroke="#9ba5b8" stroke-width="2.5" stroke-linecap="round"/>\n<path d="M23 32H29V42L26 39 23 42Z" fill="#a3adbf"/></g>\n<path d="M17 29 21 20Q20 9 30 6L40 3Q42 18 34 21L30 20 31 23 23 24Z" stroke="#0b0f19" stroke-width="2.2" stroke-linejoin="round" fill="#9ba5b8"/>\n<path d="M17 29 33 11 22 27Z" fill="#0b0f19"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><g transform="rotate(-9 21 23)"><path d="M10 5H30Q34 5 34 10V38H10Q4 38 4 32V11Q4 5 10 5Z" fill="#9d82f0"/>\n<path d="M11 30H35V35H11Q6 32.5 11 30Z" fill="#0b0f19"/>\n<path d="M10 9V26" stroke="#cfbdff" stroke-width="2.5" stroke-linecap="round"/>\n<path d="M23 32H29V42L26 39 23 42Z" fill="#ffcf4b"/></g>\n<path d="M17 29 21 20Q20 9 30 6L40 3Q42 18 34 21L30 20 31 23 23 24Z" stroke="#0b0f19" stroke-width="2.2" stroke-linejoin="round" fill="#cfbdff"/>\n<path d="M17 29 33 11 22 27Z" fill="#0b0f19"/></svg>',
+  ],
+  [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><path d="M6 32Q3 28 7 20L14 13 31 14Q43 23 36 34Q31 42 17 40L8 39 11 36Z" fill="#768198"/>\n<path d="M11 29Q10 22 22 22Q33 22 33 28Q33 34 22 34Q11 34 11 29Z" fill="#0b0f19"/>\n<path d="M17 27V29M27 27V29" stroke="#9ba5b8" stroke-linecap="round" stroke-width="3.4"/>\n<path d="M19 33 22 32 25 33 22 36Z" fill="#a3adbf"/>\n<path d="M3 18Q8 17 13 7Q15 3 25 3Q27 3 25 6L22 9 31 14Q41 15 40 18Q39 22 22 20Q3 25 3 18Z" fill="#9ba5b8" stroke="#0b0f19" stroke-width="2.2"/>\n<path d="M31 1Q32 7 37 8Q32 9 31 15Q30 9 25 8Q30 7 31 1Z" fill="#a3adbf"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" aria-hidden="true"><path d="M6 32Q3 28 7 20L14 13 31 14Q43 23 36 34Q31 42 17 40L8 39 11 36Z" fill="#9d82f0"/>\n<path d="M11 29Q10 22 22 22Q33 22 33 28Q33 34 22 34Q11 34 11 29Z" fill="#0b0f19"/>\n<path d="M17 27V29M27 27V29" stroke="#cfbdff" stroke-linecap="round" stroke-width="3.4"/>\n<path d="M19 33 22 32 25 33 22 36Z" fill="#ffcf4b"/>\n<path d="M3 18Q8 17 13 7Q15 3 25 3Q27 3 25 6L22 9 31 14Q41 15 40 18Q39 22 22 20Q3 25 3 18Z" fill="#cfbdff" stroke="#0b0f19" stroke-width="2.2"/>\n<path d="M31 1Q32 7 37 8Q32 9 31 15Q30 9 25 8Q30 7 31 1Z" fill="#ffcf4b"/></svg>',
+  ],
+];
+const quickIcon =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 36" aria-hidden="true"><rect x="1" y="1" width="46" height="34" rx="17" fill="#b69aff"/><path d="M18 18H30M24 12V24" stroke="#0e0c1a" stroke-width="3.6" stroke-linecap="round"/></svg>';
+const icon = (i) => createElement(i).outerHTML;
+const esc = (v) =>
+  String(v)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+const btn = (act, body, cls = "", label = "") =>
+  `<button data-a="${act}" class="${cls}" ${label ? 'aria-label="' + label + '"' : ""}>${body}</button>`;
+const add = (a, l) => btn(a, icon(Plus), "round", l);
+const link = (url, title) =>
+  `<a class="row" href="${url}" target="_blank" rel="noopener noreferrer">${title}${icon(ArrowUpRight)}</a>`;
+const head = (t, action = "") => `<section><h2>${t}</h2>${action}</section>`;
+const meter = (n, max) =>
+  `<progress value="${n}" max="${max || 1}"></progress>`;
+const empty = (t) => `<p>${t}</p>`;
+const dlg = $("dialog");
+
+function save() {
+  const value = JSON.stringify(data);
+  if (preview) {
+    try {
+      sessionStorage.setItem(key, value);
+    } catch {}
+  } else
+    queue = queue
+      .then(() => Preferences.set({ key, value }))
+      .catch(() => alert("Save failed. Check your device storage."));
+  render();
+}
+function home() {
+  const done = data.tasks.filter((t) => t.date === today).length;
+  return (
+    `<article class="feature">
+      <div class="copy"><div class="grade"><b>S</b> ${icon(Orbit)} PSYCHE</div>
+      <h1>Blackbird</h1>
+      ${btn("intel", "View details " + icon(ChevronRight), "intel")}
+      </div>
+    ${summary()}
+    </article>
+    ${shortcuts()}
+    <div class="daily"><div class="info"><h2>Daily tasks</h2><span aria-live="polite"><b>${done}</b> / ${data.tasks.length}</span></div>
+    <canvas width="680" height="195" aria-label="${done} of ${data.tasks.length} tasks complete"></canvas></div>
+    <div class="tasks">` +
+    data.tasks
+      .map(
+        (t, i) =>
+          `<div class="row">${btn("check:" + i, "<i>" + (t.date === today ? icon(Check) : "") + "</i><span>" + esc(t.name) + "</span>", t.date === today ? "todo done" : "todo")}${btn("remove:" + i, icon(Trash2), "quiet", "Delete task")}</div>`,
+      )
+      .join("") +
+    '</div><div class="reset"><span>Resets at midnight</span>' +
+    btn("task", icon(Plus) + " Add task", "text") +
+    "</div>" +
+    calendarSummary() +
+    head(
+      "Pull tracker",
+      btn("tab:1", "View pulls " + icon(ChevronRight), "text"),
+    ) +
+    '<div class="counters">' +
+    data.pools
+      .map((p, i) =>
+        btn(
+          "pool:" + i,
+          "<small>" +
+            p.name +
+            "</small><strong>" +
+            stats(p.events, p.limit).pity +
+            "</strong>",
+        ),
+      )
+      .join("") +
+    "</div>" +
+    empty("Pulls since your last S-rank in each pool.")
+  );
+}
+function pulls() {
+  const p = data.pools[pool],
+    s = stats(p.events, p.limit);
+  return (
+    '<h1>Pull tracker</h1><div class="switch">' +
+    data.pools
+      .map((v, i) => btn("pool:" + i, v.name, i === pool ? "active" : ""))
+      .join("") +
+    "</div>" +
+    head(
+      "Since last S-rank",
+      btn("limit", icon(Settings2) + " Target", "text"),
+    ) +
+    '<div class="number">' +
+    s.pity +
+    (p.limit ? " <em>/ " + p.limit + "</em>" : "") +
+    "</div>" +
+    (p.limit
+      ? meter(s.pity, p.limit) +
+        empty(s.left ? s.left + " to your target" : "Target reached")
+      : empty("Choose a target to track your progress.")) +
+    '<div class="actions">' +
+    btn("one", "+1") +
+    btn("ten", "+10") +
+    btn("log", "Add pulls", "primary") +
+    "</div>" +
+    empty(
+      "Use +1 or +10 for pulls without an S-rank. If you got an S-rank, tap Add pulls and record up to that pull first.",
+    ) +
+    head(
+      "History",
+      p.events.length ? btn("undo", icon(Undo2) + " Undo", "text") : "",
+    ) +
+    "<small>" +
+    s.total +
+    " pulls &nbsp; / &nbsp; " +
+    s.hits +
+    " S-rank</small>" +
+    (p.events.length
+      ? p.events
+          .slice()
+          .reverse()
+          .map(
+            (e) =>
+              '<div class="row"><span>+' +
+              e.n +
+              (e.hit ? " · S-rank" : "") +
+              "</span><small>" +
+              new Date(e.time).toLocaleDateString() +
+              "</small></div>",
+          )
+          .join("")
+      : empty("No pulls recorded for this banner."))
+  );
+}
+function builds() {
+  return (
+    "<h1>Builds</h1>" +
+    rosterSummary() +
+    head("Build notes") +
+    empty("Plan each character’s Arc, stats and upgrades.") +
+    btn("plan", "Add build " + icon(Plus), "primary") +
+    data.plans
+      .map(
+        (p, i) =>
+          head(esc(p.name), btn("plan:" + i, "Edit", "text")) +
+          "<small>" +
+          esc(p.arc || "No Arc selected") +
+          '</small><p class="note">' +
+          esc(p.notes) +
+          "</p>",
+      )
+      .join("") +
+    head("Resources") +
+    link("https://nte.perfectworld.com/en/", "Official NTE news") +
+    link(
+      "https://www.tajiduo.com/bbs/index.html#/home?id=2",
+      "Tajiduo · Chinese community",
+    ) +
+    link(
+      "https://www.icy-veins.com/neverness-to-everness/banners",
+      "Banner schedule",
+    ) +
+    link("https://nte.stardb.gg/tracker/", "StarDB · Roll history")
+  );
+}
+function profile() {
+  return (
+    "<h1>My profile</h1>" +
+    summary() +
+    shortcuts() +
+    head("Player ID", btn("edit", data.uid ? "Edit" : "Add UID", "text")) +
+    (data.uid
+      ? "<small>" +
+        data.region +
+        '</small><div class="row">' +
+        esc(data.uid) +
+        btn("copy", icon(Copy), "quiet", "Copy UID") +
+        "</div>"
+      : empty("Save a UID and region for quick access.")) +
+    head("Find a player") +
+    empty(
+      "Copy your UID and paste it on Neverless to see public builds, vehicles and property. In-app sync is unavailable.",
+    ) +
+    link("https://neverless.moe/", "Open Neverless") +
+    head("About Nightplume") +
+    empty(
+      "Nightplume is an unofficial fan app for Neverness to Everness. It is not affiliated with or endorsed by Hotta Studio, Perfect World or Neverless.",
+    ) +
+    empty(
+      preview
+        ? "Sample data stays in this tab. Use a sample UID."
+        : "Entries are saved on this device. No NTE account is connected.",
+    ) +
+    link("https://ntemeta.com/characters/", "Character data · NTE Meta") +
+    btn("reset", preview ? "Reset demo" : "Clear local data", "danger")
+  );
+}
+function render() {
+  $("main").innerHTML =
+    `<header><span class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><path fill="#c1acff" d="M11 89Q24 61 18 49L30 51 19 41Q21 29 41 25L32 35Q63 24 89 9Q88 41 70 52L81 49Q74 68 51 70L60 62Q37 66 11 89Z"/><path fill="#14132b" d="M13 86Q29 52 44 42Q55 34 79 31Q66 57 30 61Z"/><path fill="#ffd35b" d="M26 57Q43 35 74 35Q61 58 26 57Z"/><path fill="#151224" d="M51 38 57 44 50 54 44 47Z"/><path fill="#f9edff" d="M32 35Q62 24 89 9L74 23 36 36Z"/><path fill="#ffda70" d="M22 10Q23 20 32 22Q23 23 22 34Q21 23 12 22Q21 21 22 10Z"/></svg>NIGHTPLUME</span>
+    <small>Unofficial NTE companion</small>
+    <span class='demo'>${preview ? "Demo" : "Local"}</span></header>` +
+    (page ? subpages[page] : [home, pulls, builds, profile][tab])();
+  if (!page && tab === 0)
+    drawMeter(
+      $("canvas"),
+      data.tasks.filter((t) => t.date === today).length /
+        (data.tasks.length || 1),
+    );
+  const navigation = $("nav");
+  navigation.setAttribute("aria-label", "Main");
+  const controls = tabs.map((label, i) =>
+    btn(
+      "tab:" + i,
+      tabsArt[i][Number(i === tab)],
+      i === tab ? "current" : "",
+      label,
+    ),
+  );
+  controls.splice(2, 0, btn("quick", quickIcon, "quick", "Add"));
+  navigation.innerHTML = controls.join("");
+  navigation.querySelector(".current").setAttribute("aria-current", "page");
+  navigation.querySelector(".quick").setAttribute("aria-haspopup", "dialog");
+  navigation
+    .querySelectorAll("button")
+    .forEach((b) => (b.title = b.getAttribute("aria-label")));
+  document
+    .querySelectorAll(".todo")
+    .forEach((b) =>
+      b.setAttribute("aria-pressed", b.classList.contains("done")),
+    );
+}
+const field = (
+  title,
+  name,
+  value = "",
+  attrs = 'required maxlength="60" pattern=".*[^ ].*"',
+) =>
+  `<label>${title}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+function modal(title, body, fn, submit = "Save", extra = "") {
+  const quick = dlg.className === "quickMenu" && dlg.open;
+  dlg.className = "";
+  dlg.setAttribute("aria-label", title);
+  dlg.innerHTML =
+    "<form><section><h2>" +
+    title +
+    '</h2><button type="button" data-a="close" aria-label="Close">' +
+    icon(X) +
+    "</button></section>" +
+    body +
+    '<button class="primary">' +
+    submit +
+    "</button>" +
+    extra +
+    "</form>";
+  dlg.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    const values = Object.fromEntries(new FormData(e.target));
+    for (const k in values) values[k] = values[k].trim();
+    if ("name" in values && !values.name) {
+      const el = e.target.elements.namedItem("name");
+      el.setCustomValidity("Enter a name");
+      el.reportValidity();
+      el.oninput = () => el.setCustomValidity("");
+      return;
+    }
+    fn(values);
+    if (quick) {
+      category = "All";
+      if (title === "Add event") {
+        if (page !== "calendar") openPage("calendar");
+      } else
+        go({ "Daily task": 0, "Add pulls": 1, "Add build": 2 }[title] ?? tab);
+      window.scrollTo(0, 0);
+    }
+    dlg.close();
+    save();
+  };
+  if (!dlg.open) dlg.showModal();
+  else dlg.querySelector("input,select,textarea")?.focus();
+}
+function go(n) {
+  if (page) history.replaceState(null, "");
+  page = "";
+  tab = n;
+  render();
+  window.scrollTo(0, 0);
+}
+dlg.addEventListener("click", (e) => {
+  if (e.target !== dlg) return;
+  const r = dlg.getBoundingClientRect();
+  if (
+    e.clientY < r.top ||
+    e.clientY > r.bottom ||
+    e.clientX < r.left ||
+    e.clientX > r.right
+  )
+    dlg.close();
+});
+document.addEventListener("click", async (e) => {
+  const action = e.target.closest("[data-a]")?.dataset.a;
+  if (!action) return;
+  e.preventDefault();
+  const [op, arg] = action.split(":"),
+    i = Number(arg),
+    p = data.pools[pool];
+  const record = (n, hit = false) =>
+    p.events.push({ n, hit, time: Date.now() });
+  switch (op) {
+    case "open":
+      if (arg === "characters")
+        filters = { search: "", scope: "All", order: "High", type: "" };
+      if (arg === "calendar") category = "All";
+      return openPage(arg);
+    case "mine":
+      filters = { search: "", scope: "Mine", order: "High", type: "" };
+      return openPage("characters");
+    case "back":
+      if (history.state?.page === page) return history.back();
+      return go(tab);
+    case "scope":
+      filters.scope = arg;
+      return render();
+    case "category":
+      category = arg;
+      return render();
+    case "phase":
+      phase = arg;
+      return render();
+    case "clearFilters":
+      filters = { scope: "All", search: "", order: "High", type: "" };
+      return render();
+    case "char": {
+      const c = catalog[i],
+        level = data.levels[c.name];
+      const j = data.plans.findIndex(
+        (v) => v.name.toLowerCase() === c.name.toLowerCase(),
+      );
+      return modal(
+        c.name,
+        '<div class="who">' +
+          badge(c) +
+          c.rank +
+          "-class · " +
+          c.type +
+          "</div>" +
+          num("Character level", "level", level || 1, 1, 999) +
+          (j >= 0
+            ? '<p class="note">' +
+              esc(data.plans[j].arc) +
+              "<br>" +
+              esc(data.plans[j].notes) +
+              "</p>"
+            : ""),
+        (v) => (data.levels[c.name] = +v.level),
+        "Save level",
+        btn(
+          "plan:" + (j >= 0 ? j : "new-" + i),
+          j >= 0 ? "Edit build" : "Add build",
+          "text",
+        ) +
+          (level
+            ? btn("untrack:" + i, "Remove from My characters", "danger")
+            : ""),
+      );
+    }
+    case "untrack":
+      return modal(
+        "Remove character?",
+        empty("This removes the saved level. Build notes stay in Builds."),
+        () => delete data.levels[catalog[i].name],
+        "Remove",
+      );
+    case "event": {
+      const v = data.calendar[i] || {};
+      return entry(
+        "calendar",
+        i,
+        "event",
+        field("Name", "name", v.name) +
+          select(
+            "kind",
+            "Category",
+            ["Events", "Banners"],
+            v.kind || (category === "Banners" ? "Banners" : "Events"),
+          ) +
+          field(
+            "Ends at · device time",
+            "date",
+            dateInput(v.end ?? Date.now() + 86400000),
+            'type="datetime-local" required',
+          ),
+        (v) => {
+          category = "All";
+          return {
+            name: v.name,
+            kind: v.kind,
+            end: new Date(v.date).getTime(),
+          };
+        },
+      );
+    }
+    case "place": {
+      const v = data.places[i] || {};
+      return entry(
+        "places",
+        i,
+        "area",
+        field("Area", "name", v.name) +
+          num("Exploration (%)", "percent", v.percent ?? 0, 0, 100),
+        (v) => ({ ...v, percent: +v.percent }),
+      );
+    }
+    case "run": {
+      const v = data.battles[i] || {};
+      return entry(
+        "battles",
+        i,
+        "run",
+        field("Challenge", "name", v.name) +
+          num("Score", "score", v.score ?? "", 0, 999999999999) +
+          num("Time (seconds)", "seconds", v.seconds ?? "", 1, 99999),
+        (v) => ({ ...v, phase, score: +v.score, seconds: +v.seconds }),
+      );
+    }
+    case "delete": {
+      const [list, j] = arg.split("-");
+      return modal(
+        "Delete entry?",
+        empty(esc(data[list][+j].name)),
+        () => data[list].splice(+j, 1),
+        "Delete",
+      );
+    }
+    case "nextPhase":
+      return modal(
+        "Start next phase?",
+        empty(
+          "Current runs will move to Previous. Any older runs in Previous will be permanently removed.",
+        ),
+        () => {
+          data.battles = data.battles
+            .filter((r) => r.phase === "Current")
+            .map((r) => ({ ...r, phase: "Previous" }));
+        },
+        "Start next phase",
+      );
+
+    case "quick":
+      dlg.className = "quickMenu";
+      dlg.setAttribute("aria-label", "Add");
+      dlg.innerHTML =
+        "<section><h2>Add</h2>" +
+        btn("close", icon(X), "", "Close") +
+        "</section>" +
+        [
+          ["task", "Add task", 0],
+          ["log", "Add pulls", 1],
+          ["plan", "Add build", 2],
+          ["event", "Add event", 1],
+        ]
+          .map(([act, label, i]) =>
+            btn(
+              act,
+              (act === "event" ? icon(CalendarDays) : tabsArt[i][1]) +
+                "<span>" +
+                label +
+                "</span>" +
+                icon(ChevronRight),
+              "menuitem",
+            ),
+          )
+          .join("");
+      dlg.showModal();
+      return;
+    case "intel":
+      return modal(
+        "Blackbird",
+        "<small>S-Class &nbsp; / &nbsp; Psyche &nbsp; / &nbsp; Gas</small>" +
+          empty(
+            "The diviner of the Witch’s House can read others’ fates, but her own remains a mystery.",
+          ) +
+          head("Combat") +
+          empty(
+            "Use Netherplume Rite to mark a target, then switch to an ally for coordinated attacks. Build Malice before transforming into the Witch of Deliverance.",
+          ) +
+          link(
+            "https://nte.perfectworld.com/en/main.html?nav=2&role=21",
+            "Official NTE character list",
+          ) +
+          link(
+            "https://nte.perfectworld.com/public/m/images/main260930/role-poster-heiyu.png",
+            "Original character artwork",
+          ) +
+          empty(
+            "Independent fan concept. Character artwork belongs to its respective owners.",
+          ),
+        () => {},
+        "Close",
+      );
+    case "tab":
+      return go(i);
+    case "pool":
+      pool = i;
+      return go(1);
+    case "close":
+      return dlg.close();
+    case "task":
+      return modal("Daily task", field("Task", "name"), (v) => {
+        if (v.name) data.tasks.push(v);
+      });
+    case "check": {
+      let t = data.tasks[i];
+      t.date = t.date === today ? "" : today;
+      break;
+    }
+    case "remove":
+      return modal(
+        "Remove task?",
+        empty(esc(data.tasks[i].name)),
+        () => data.tasks.splice(i, 1),
+        "Remove",
+      );
+    case "one":
+      record(1);
+      break;
+    case "ten":
+      record(10);
+      break;
+    case "undo":
+      p.events.pop();
+      break;
+    case "limit":
+      return modal(
+        "Pull target",
+        field(
+          "Target · 0 clears it",
+          "limit",
+          p.limit,
+          'required type="number" min="0" max="9999"',
+        ),
+        (v) => (p.limit = +v.limit),
+      );
+    case "log":
+      return modal(
+        "Add pulls",
+        '<label>Banner<select name="pool">' +
+          data.pools
+            .map(
+              (v, j) =>
+                '<option value="' +
+                j +
+                '" ' +
+                (j === pool ? "selected" : "") +
+                ">" +
+                v.name +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>" +
+          field(
+            "Number of pulls",
+            "n",
+            1,
+            'required type="number" min="1" max="9999"',
+          ) +
+          '<label class="row">Last pull was S-rank<input type="checkbox" name="hit"></label>',
+        (v) => {
+          pool = +v.pool;
+          data.pools[pool].events.push({
+            n: +v.n,
+            hit: !!v.hit,
+            time: Date.now(),
+          });
+        },
+        "Save",
+      );
+    case "plan": {
+      const preset = arg?.startsWith("new-");
+      const plan = preset
+        ? { name: catalog[Number(arg.slice(4))].name }
+        : data.plans[i] || {};
+      const editing = !!arg && !preset;
+      return modal(
+        editing ? "Edit build" : "Add build",
+        field("Character", "name", plan.name) +
+          field("Arc", "arc", plan.arc, 'maxlength="80"') +
+          '<label>Stats, gear and goals<textarea name="notes" maxlength="2000">' +
+          esc(plan.notes || "") +
+          "</textarea></label>",
+        (v) => {
+          if (v.name) data.plans[editing ? i : data.plans.length] = v;
+        },
+        "Save build",
+        editing ? btn("drop:" + i, "Delete build", "danger") : "",
+      );
+    }
+    case "drop":
+      return modal(
+        "Delete build?",
+        empty(esc(data.plans[i].name)),
+        () => data.plans.splice(i, 1),
+        "Delete",
+      );
+    case "edit":
+      return modal(
+        "Player ID",
+        field(
+          "Player UID",
+          "uid",
+          data.uid,
+          'inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"',
+        ) +
+          '<label>Server<select name="region">' +
+          ["Asia", "Southeast Asia", "America", "Europe"]
+            .map(
+              (r) =>
+                "<option " +
+                (r === data.region ? "selected" : "") +
+                ">" +
+                r +
+                "</option>",
+            )
+            .join("") +
+          "</select></label>",
+        (v) => Object.assign(data, v),
+      );
+    case "copy":
+      try {
+        if (preview) await navigator.clipboard.writeText(data.uid);
+        else await Clipboard.write({ string: data.uid });
+        e.target.closest("button").textContent = "Copied";
+      } catch {
+        prompt("Copy your UID", data.uid);
+      }
+      return;
+    case "reset":
+      return modal(
+        preview ? "Reset this demo?" : "Clear all local data?",
+        empty(
+          preview
+            ? "Restore the original sample entries in this browser tab?"
+            : "This permanently deletes your profile, tasks, pulls, builds, roster, events, exploration and battle records on this device.",
+        ),
+        () => {
+          data = initial();
+          if (preview) demo();
+        },
+        "Erase",
+      );
+  }
+  save();
+});
+
+const subpages = { characters, calendar, exploration, records };
+const route = (id, title) =>
+  btn("open:" + id, title + " " + icon(ChevronRight), "text");
+const top = (title) =>
+  '<div class="sub">' +
+  btn("back", icon(ChevronLeft), "", "Back") +
+  "<h1>" +
+  title +
+  "</h1></div>";
+function openPage(id) {
+  if (dlg.open) dlg.close();
+  if (page) history.replaceState({ page: id, tab }, "");
+  else history.pushState({ page: id, tab }, "");
+  page = id;
+  render();
+  window.scrollTo(0, 0);
+}
+addEventListener("popstate", (e) => {
+  if (dlg.open) dlg.close();
+  page = e.state?.page || "";
+  tab = e.state?.tab ?? tab;
+  render();
+  window.scrollTo(0, 0);
+});
+function summary() {
+  const counts = [
+    Object.keys(data.levels).length,
+    data.pools.reduce((n, p) => n + stats(p.events, p.limit).total, 0),
+    data.plans.length,
+  ];
+  return (
+    '<div class="summary">' +
+    ["Characters", "Pulls", "Builds"]
+      .map((name, i) =>
+        btn(
+          [counts[0] ? "mine" : "open:characters", "tab:1", "tab:2"][i],
+          "<b>" + counts[i] + "</b>" + name,
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function shortcuts() {
+  return (
+    '<div class="tools">' +
+    [
+      ["characters", "Characters", UsersRound],
+      ["calendar", "Calendar", CalendarDays],
+      ["exploration", "Exploration", MapPinned],
+      ["records", "Records", Swords],
+    ]
+      .map(([id, name, symbol]) =>
+        btn("open:" + id, "<span>" + icon(symbol) + "</span>" + name),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function segmented(op, opts, current) {
+  return (
+    '<div class="segments">' +
+    opts
+      .map(
+        (v) =>
+          '<button data-a="' +
+          op +
+          ":" +
+          v +
+          '" aria-pressed="' +
+          (v === current) +
+          '">' +
+          v +
+          "</button>",
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function select(name, title, opts, cur) {
+  return (
+    "<label>" +
+    title +
+    '<select name="' +
+    name +
+    '">' +
+    opts
+      .map(
+        (v) =>
+          '<option value="' +
+          v +
+          '" ' +
+          (v === cur ? "selected" : "") +
+          ">" +
+          (v || "All types") +
+          "</option>",
+      )
+      .join("") +
+    "</select></label>"
+  );
+}
+const palette = [
+  "#c4a5ff",
+  "#ff9ba7",
+  "#74dfcb",
+  "#ffb680",
+  "#87caff",
+  "#ffdb75",
+];
+const symbols = [
+  '<path d="M4 24Q24 3 44 24Q24 45 4 24Z"/><path d="M24 14Q25 23 32 24Q25 25 24 34Q23 25 16 24Q23 23 24 14" fill="currentColor"/><path d="M13 12 10 8M24 9V4M35 12 38 8"/>',
+  '<path d="M5 36Q6 12 30 7L22 17 43 12Q40 38 17 41L25 30Z"/><path d="m17 27 14-6-14 6Z"/>',
+  '<path d="M24 39Q5 35 6 15Q22 15 24 32Q26 15 42 15Q43 35 24 39ZM16 13 24 4 32 13M24 31V18"/>',
+  '<path d="m4 23 20-18 20 18-20 20ZM13 23l11-9 11 9-11 10ZM24 4v10M24 33v10"/>',
+  '<circle cx="24" cy="24" r="13"/><ellipse cx="24" cy="24" rx="23" ry="6" transform="rotate(-32 24 24)"/><path d="M35 5v7M31 8h8"/>',
+  '<path d="M27 4 8 27h13l-2 17 21-25H26Z"/><path d="M8 15h6M34 33h6"/>',
+];
+function badge(c) {
+  const i = Object.keys(types).indexOf(c.type);
+  return (
+    '<span class="sigil" style="--accent:' +
+    palette[i] +
+    '"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6">' +
+    symbols[i] +
+    "</svg></span>"
+  );
+}
+function rosterSummary() {
+  const mine = roster(data.levels, { scope: "Mine" }).slice(0, 4);
+  return (
+    head("My characters", route("characters", "View all")) +
+    (mine.length
+      ? '<div class="mini">' +
+        mine
+          .map((c) => btn("char:" + catalog.indexOf(c), badge(c) + c.name))
+          .join("") +
+        "</div>"
+      : empty("Open the roster and save a level to track a character here."))
+  );
+}
+function characterGrid() {
+  const rows = roster(data.levels, filters);
+  return (
+    '<p class="meta">' +
+    rows.length +
+    " of " +
+    catalog.length +
+    " characters</p>" +
+    (rows.length
+      ? '<div class="grid">' +
+        rows
+          .map((c) =>
+            btn(
+              "char:" + catalog.indexOf(c),
+              '<span class="rank ' +
+                c.rank +
+                '">' +
+                c.rank +
+                "</span>" +
+                badge(c) +
+                "<b>" +
+                c.name +
+                "</b><span>" +
+                (data.levels[c.name]
+                  ? "Lv. " + data.levels[c.name] + " · "
+                  : "") +
+                c.type +
+                "</span>",
+            ),
+          )
+          .join("") +
+        "</div>"
+      : empty("No matches. Try All or clear the search and type filter.") +
+        btn("clearFilters", "Clear filters", "text"))
+  );
+}
+function characters() {
+  return (
+    top("Characters") +
+    segmented("scope", ["All", "Mine"], filters.scope) +
+    '<div class="search">' +
+    icon(Search) +
+    '<input type="search" name="search" aria-label="Search characters" placeholder="Search characters" value="' +
+    esc(filters.search) +
+    '"></div><div class="pair">' +
+    select("type", "Esper type", ["", ...Object.keys(types)], filters.type) +
+    select("order", "Sort by", ["High", "Low", "Name"], filters.order)
+      .replace(">High<", ">Level ↓<")
+      .replace(">Low<", ">Level ↑<") +
+    '</div><div id="grid">' +
+    characterGrid() +
+    "</div>"
+  );
+}
+document.addEventListener("input", (e) => {
+  const k = e.target.name;
+  if (
+    !dlg.open &&
+    page === "characters" &&
+    ["search", "type", "order"].includes(k)
+  ) {
+    filters[k] = e.target.value;
+    $("#grid").innerHTML = characterGrid();
+  }
+});
+function eventRow(v) {
+  const when = new Date(v.end).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  return btn(
+    "event:" + v.i,
+    icon(v.kind === "Banners" ? Gem : CalendarDays) +
+      "<span><b>" +
+      esc(v.name) +
+      "</b><small>" +
+      when +
+      " · " +
+      v.kind +
+      '</small></span><em data-end="' +
+      v.end +
+      '">' +
+      remaining(v.end) +
+      "</em>" +
+      icon(ChevronRight),
+    "line",
+  );
+}
+function calendarSummary() {
+  const active = events(data.calendar)
+    .filter((v) => v.end > Date.now())
+    .slice(0, 2);
+  return (
+    head("Event calendar", route("calendar", "View all")) +
+    (active.length
+      ? active.map(eventRow).join("")
+      : btn("event", icon(Plus) + " Add a deadline", "text"))
+  );
+}
+function calendar() {
+  const rows = events(data.calendar, category);
+  return (
+    top("Calendar") +
+    segmented("category", ["All", "Events", "Banners"], category) +
+    head("Deadlines", btn("event", icon(Plus) + " Add event", "text")) +
+    (rows.length
+      ? rows.map(eventRow).join("")
+      : empty(
+          "No deadlines here yet. Add an event or banner to see the time left.",
+        )) +
+    empty(
+      preview
+        ? "These sample deadlines use your device time."
+        : "Dates come from your entries and use your device time.",
+    ) +
+    link("https://nte.perfectworld.com/en/", "Official NTE news") +
+    link(
+      "https://www.icy-veins.com/neverness-to-everness/banners",
+      "Banner schedule",
+    )
+  );
+}
+function exploration() {
+  return (
+    top("Exploration") +
+    head("Areas", btn("place", icon(Plus) + " Add area", "text")) +
+    (data.places.length
+      ? data.places
+          .map((v, i) =>
+            btn(
+              "place:" + i,
+              icon(MapPinned) +
+                "<span><b>" +
+                esc(v.name) +
+                "</b>" +
+                meter(v.percent, 100) +
+                "</span><em>" +
+                v.percent +
+                "%</em>" +
+                icon(Pencil),
+              "line",
+            ),
+          )
+          .join("")
+      : empty(
+          "Add an area and the exploration percentage shown in your game.",
+        )) +
+    empty("Tap an area to update its progress.")
+  );
+}
+function records() {
+  const rows = best(data.battles, phase);
+  return (
+    top("Battle records") +
+    segmented("phase", ["Current", "Previous"], phase) +
+    (rows.length
+      ? '<div class="best">' +
+        icon(Trophy) +
+        "<div>Best score<b>" +
+        rows[0].score.toLocaleString() +
+        "</b></div><span>" +
+        rows.length +
+        (rows.length === 1 ? " run" : " runs") +
+        "</span></div>"
+      : "") +
+    head("Runs", btn("run", icon(Plus) + " Add run", "text")) +
+    (rows.length
+      ? rows
+          .map((v, i) =>
+            btn(
+              "run:" + data.battles.indexOf(v),
+              icon(i ? Swords : Trophy) +
+                "<span><b>" +
+                esc(v.name) +
+                "</b><small>" +
+                v.seconds +
+                " seconds</small></span><em>" +
+                v.score.toLocaleString() +
+                "</em>" +
+                icon(ChevronRight),
+              "line",
+            ),
+          )
+          .join("")
+      : empty(
+          "No runs in this phase. Save your score and clear time after a challenge.",
+        )) +
+    empty(
+      "Highest score first. For equal scores, the faster run comes first.",
+    ) +
+    (phase === "Current" && rows.length
+      ? btn("nextPhase", "Start next phase", "text")
+      : "")
+  );
+}
+function dateInput(time) {
+  const d = new Date(time);
+  return new Date(+d - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+const num = (title, k, val, min, max) =>
+  field(
+    title,
+    k,
+    val,
+    'type="number" inputmode="numeric" min="' +
+      min +
+      '" max="' +
+      max +
+      '" required',
+  );
+function entry(collection, index, title, body, convert) {
+  const list = data[collection],
+    edit = !!list[index];
+  modal(
+    (edit ? "Edit " : "Add ") + title,
+    body,
+    (v) => {
+      list[edit ? index : list.length] = convert(v);
+    },
+    "Save",
+    edit
+      ? btn("delete:" + collection + "-" + index, "Delete " + title, "danger")
+      : "",
+  );
+}
+function demo() {
+  data.tasks[0].date = today;
+  [37, 12, 6].forEach((n, i) =>
+    data.pools[i].events.push({ n, time: Date.now(), hit: false }),
+  );
+  data.levels = {
+    Blackbird: 80,
+    Daffodill: 75,
+    Nanally: 66,
+    Mint: 60,
+    Sakiri: 55,
+    Zero: 42,
+    Haniel: 40,
+    Skia: 25,
+  };
+  data.plans = [
+    {
+      name: "Blackbird",
+      arc: "Crime and Punishment",
+      notes: "Compare CRIT Rate after changing modules.",
+    },
+    { name: "Daffodill", arc: "", notes: "Test a faster break rotation." },
+  ];
+  data.calendar = [
+    { name: "Weekly challenge", end: Date.now() + 145800000, kind: "Events" },
+    {
+      name: "Limited character banner",
+      kind: "Banners",
+      end: Date.now() + 545400000,
+    },
+  ];
+  data.places = [
+    { name: "City center", percent: 83 },
+    { name: "Waterfront", percent: 46 },
+  ];
+  data.battles = [
+    { name: "Beyond the Rails", phase: "Current", score: 32180, seconds: 109 },
+    { name: "Beyond the Rails", phase: "Previous", score: 28420, seconds: 121 },
+  ];
+}
+async function start() {
+  if (preview) {
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved) data = JSON.parse(saved);
+      else demo();
+    } catch {
+      demo();
+    }
+  } else {
+    const { value } = await Preferences.get({ key });
+    if (value) data = { ...initial(), ...JSON.parse(value) };
+  }
+  render();
+  setInterval(() => {
+    if (today !== day()) {
+      today = day();
+      render();
+    }
+    document
+      .querySelectorAll("[data-end]")
+      .forEach((el) => (el.textContent = remaining(+el.dataset.end)));
+  }, 15000);
+}
+const loading = setTimeout(() => {
+  if (!$("main").children.length) {
+    $("main").innerHTML =
+      '<div class="loading"><h1>Nightplume</h1><canvas role="status" aria-label="Loading saved entries"></canvas><p>Unofficial NTE companion</p></div>';
+    drawMeter($("canvas"), 1);
+  }
+}, 150);
+start()
+  .finally(() => clearTimeout(loading))
+  .catch(() => {
+    $("main").textContent =
+      "Cannot read saved data. Restart Nightplume to try again.";
+  });
