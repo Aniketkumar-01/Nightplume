@@ -6,9 +6,13 @@ An unofficial, offline-first companion for global Neverness to Everness players.
 
 ## Downloads
 
-[Get Nightplume v0.2.0 on GitHub Releases](https://github.com/Aniketkumar-01/Nightplume/releases/tag/v0.2.0) · [All releases](https://github.com/Aniketkumar-01/Nightplume/releases)
+[Nightplume releases](https://github.com/Aniketkumar-01/Nightplume/releases)
 
-Choose the **APK** on Android or the **HTML preview** to try sample data in a browser. The APK is a debug build. Save a copy of your records before switching builds, since a different signing key may require uninstalling the app. The iOS simulator requires a Mac and Xcode.
+For Android use **Nightplume-vX.Y.Z.apk** from v0.2.1 onward. Download the newer signed APK and tap Update. Android keeps the installed app's local data. Only use APKs from this repository's releases.
+
+**Moving from v0.1.0 or v0.2.0** — Both older APKs were debug builds and their signing keys differ. The new Android app installs alongside either of those builds once. Keep the old app while moving your records manually. Removing the old app deletes its local data. Never install an unsigned CI artifact.
+
+The HTML preview uses sample entries. The iOS simulator requires a Mac and Xcode.
 
 ## Using the app
 
@@ -22,7 +26,7 @@ Choose the **APK** on Android or the **HTML preview** to try sample data in a br
 
 ## Data and builds
 
-The installed app starts with three suggested tasks and no sample player history. It stores entries with Capacitor Preferences. There is no in-app recovery after clearing data. The demo uses sample entries in session storage and is independent of the installed app. The new app ID is app.hethereau.nightplume. It can coexist with the earlier Relay build and does not migrate its entries.
+The installed app starts with three suggested tasks and no sample player history. It stores entries with Capacitor Preferences. There is no in-app recovery after clearing data. The demo uses sample entries in session storage and is independent of the installed app. Android releases use app.hethereau.nightplume.global. Local debug builds use a separate .dev suffix. The Java namespace and iOS identity remain unchanged.
 
 Use Node 22 or 24. At the repository root run
 
@@ -36,9 +40,19 @@ For Android use JDK 21, Android SDK 35 and the Gradle wrapper. Run these command
     cd android
     ./gradlew assembleDebug
 
-On Windows use gradlew.bat. Find the APK in android/app/build/outputs/apk/debug. Debug builds are for testing. Signing keys are excluded from source. Keep a stable private signing key for future releases.
+On Windows use gradlew.bat. The local debug APK is under android/app/build/outputs/apk/debug. It appears as Nightplume Dev.
 
-For iOS, use a Mac with Xcode and run npx cap open ios. Select the App scheme and a simulator. A physical device needs signing and a suitable bundle identifier. The included GitHub workflow builds Android debug and an unsigned iOS simulator target. For test builds, open [Mobile actions](https://github.com/Aniketkumar-01/Nightplume/actions/workflows/mobile.yml), choose a successful run and download its artifacts. The iOS simulator build requires a Mac.
+For iOS use a Mac with Xcode and run npx cap open ios. The GitHub workflow builds an unsigned simulator archive. A physical device requires Apple signing.
+
+### Android release signing
+
+One maintainer sets up the release key once. Keep an encrypted offline backup. Anyone with the backup can sign updates. Never paste it into a chat, issue or commit.
+
+1. On your private computer, install Python 3, JDK 21 and GitHub CLI. Sign in as the owner with gh auth login. Run `python scripts/setup-signing.py --upload` in this checkout. This creates a private backup under your home directory and sets the NIGHTPLUME_SIGNING Actions secret. If the secret already exists, the script stops.
+2. If a backup already exists, restore its exact one-line value to NIGHTPLUME_SIGNING in [Actions secrets](https://github.com/Aniketkumar-01/Nightplume/settings/secrets/actions) instead of generating a new key. The file includes both the password and encoded keystore. Protect it as a private key.
+3. To publish the prepared version, open [Mobile](https://github.com/Aniketkumar-01/Nightplume/actions/workflows/mobile.yml), choose Run workflow on main and enable the publish option. Later releases can also use a main commit named `Release vX.Y.Z` after updating package versions, build numbers and release notes.
+
+The build job never receives the release key. A separate job signs the release, checks the Android ID, certificate and increasing version code against previous signed APKs, and verifies the published downloads. If the key is missing, publication stops.
 
 ## Browser checks
 

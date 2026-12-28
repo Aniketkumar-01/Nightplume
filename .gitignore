@@ -17,3 +17,7 @@ docs/request.md
 *.p8
 *.pfx
 local.properties
+*.p12.b64
+*.keystore.b64
+*.signing
+*SigningKey*
