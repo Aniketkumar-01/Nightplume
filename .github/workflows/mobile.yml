@@ -2,13 +2,53 @@ name: Mobile
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-15]
-    runs-on: ${{ matrix.os }}
+  android:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fq "versionName \"$version\"" android/app/build.gradle
+          grep -Fq "MARKETING_VERSION = $version;" ios/App/App.xcodeproj/project.pbxproj
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm test && npm run build
+      - run: npx cap sync android && cd android && bash gradlew assembleDebug
+      - name: Check the APK and bundle the offline preview
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mkdir -p bundle/files
+          apk="bundle/files/Nightplume-$TAG-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify "$apk"
+          python3 preview.py "bundle/files/Nightplume-$TAG-preview.html"
+          if [ -f "releases/$TAG.md" ]; then cp "releases/$TAG.md" bundle/notes.md; fi
+          cd bundle/files
+          sha256sum *.apk *.html > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nightplume-Android
+          path: bundle/
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,20 +57,60 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test && npm run build
-      - uses: actions/setup-java@v4
-        if: runner.os == 'Linux'
-        with:
-          distribution: temurin
-          java-version: 21
-      - if: runner.os == 'Linux'
-        run: npx cap sync android && cd android && bash gradlew assembleDebug
-      - if: runner.os == 'macOS'
+      - name: Build for iOS Simulator
         run: |
           npx cap sync ios
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath output CODE_SIGNING_ALLOWED=NO build
           ditto -c -k --keepParent output/Build/Products/Debug-iphonesimulator/App.app Nightplume-simulator.zip
+          unzip -tq Nightplume-simulator.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Nightplume-${{ runner.os }}
-          path: ${{ runner.os == 'Linux' && 'android/app/build/outputs/apk/debug/app-debug.apk' || 'Nightplume-simulator.zip' }}
+          name: Nightplume-iOS
+          path: Nightplume-simulator.zip
           if-no-files-found: error
+
+  # Publish only on an explicit "Release vX.Y.Z" commit to main matching package.json.
+  publish:
+    needs: android
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == format('Release {0}', needs.android.outputs.tag)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nightplume-Android
+      - name: Publish and verify the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.android.outputs.tag }}
+        run: |
+          test -s notes.md
+          (cd files && sha256sum -c SHA256SUMS.txt)
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "Nightplume $TAG" --notes-file notes.md files/*
+          gh release view "$TAG" --json url,isPrerelease,isDraft,assets
+          gh release download "$TAG" -D check
+          (cd check && sha256sum -c ../files/SHA256SUMS.txt)
+
+  attach-ios:
+    needs: [android, ios, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nightplume-iOS
+      - name: Attach and verify the simulator archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.android.outputs.tag }}
+        run: |
+          asset="Nightplume-$TAG-ios-simulator.zip"
+          mv Nightplume-simulator.zip "$asset"
+          sha256sum "$asset" > "$asset.sha256"
+          gh release upload "$TAG" "$asset" "$asset.sha256"
+          gh release download "$TAG" -p "$asset" -D check
+          (cd check && sha256sum -c "../$asset.sha256")

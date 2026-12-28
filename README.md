@@ -4,6 +4,12 @@
 
 An unofficial, offline-first companion for global Neverness to Everness players. This fan project is independent of Hotta Studio, Perfect World and Neverless. No publisher login, game client, private endpoints or telemetry are used.
 
+## Downloads
+
+[Get Nightplume v0.1.0 on GitHub Releases](https://github.com/Aniketkumar-01/Nightplume/releases/tag/v0.1.0) · [All releases](https://github.com/Aniketkumar-01/Nightplume/releases)
+
+Choose the **APK** on Android or the **HTML preview** to try sample data in a browser. The APK is a debug build. Save a copy of your records before switching builds, since a different signing key may require uninstalling the app. The iOS simulator requires a Mac and Xcode.
+
 ## Using the app
 
 - Home shows your tracked characters, total logged pulls and saved builds. Tap the character count for your collection. The Characters shortcut opens the full catalog.
