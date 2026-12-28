@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "checked": "2026-12-28T17:36Z",
+  "patches": [
+    {
+      "version": "1.6",
+      "start": "2026-12-23T03:00Z",
+      "end": "2027-02-02T22:00Z",
+      "rows": [
+        {
+          "id": "mail-2026-12-23",
+          "name": "Update mail · Dec 23",
+          "kind": "mail",
+          "a": 600,
+          "start": "2026-12-23T03:00Z",
+          "note": "Check in-game mail. Eligibility may require a character created before Dec 23, 06:00 UTC+8.",
+          "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
+          "tier": "official"
+        },
+        {
+          "id": "circle-gifts",
+          "name": "Circle Gifts",
+          "kind": "event",
+          "start": "2026-12-23T03:00Z",
+          "end": "2027-02-02T22:00Z",
+          "server": false,
+          "d": 10,
+          "note": "Log in on seven different days. Check the event screen for each day's dice.",
+          "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
+          "tier": "official"
+        },
+        {
+          "id": "anomaly-rumble",
+          "name": "Anomaly Rumble",
+          "kind": "event",
+          "start": "2026-12-23T03:00Z",
+          "end": "2027-02-02T22:00Z",
+          "server": false,
+          "note": "Earn Dazzling Cards in matches. Trade them for up to 20 lots of 30 Annulith in the Rivalry Shop.",
+          "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
+          "tier": "reported",
+          "a": 600,
+          "rewardSource": "https://www.ntebuild.com/pull-count"
+        },
+        {
+          "id": "shadows-of-the-past",
+          "name": "Shadows of the Past",
+          "kind": "event",
+          "start": "2026-12-23T03:00Z",
+          "end": "2027-02-02T22:00Z",
+          "server": false,
+          "note": "Complete the challenges and collect the score milestone rewards.",
+          "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
+          "tier": "reported",
+          "a": 400,
+          "rewardSource": "https://www.ntebuild.com/pull-count"
+        },
+        {
+          "id": "zeros-companion",
+          "name": "Zero's Companion",
+          "kind": "event",
+          "start": "2026-12-30T21:00Z",
+          "end": "2027-02-02T22:00Z",
+          "server": false,
+          "note": "Finish Companion Quests to raise your Companion Level and unlock rewards.",
+          "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
+          "tier": "estimate",
+          "a": 600,
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+        },
+        {
+          "id": "stamina-recharge",
+          "name": "Stamina Recharge",
+          "kind": "event",
+          "start": "2026-12-28T05:00",
+          "end": "2027-01-11T05:00",
+          "server": true,
+          "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
+          "tier": "official",
+          "note": "Spend double City Stamina on Hethereau Hobbies for double rewards. Times use your game server clock."
+        },
+        {
+          "id": "dvorak-super-cup",
+          "name": "Dvořák Super Cup",
+          "start": "2027-01-13T03:00Z",
+          "end": "2027-02-02T22:00Z",
+          "a": 400,
+          "note": "Bike racing event. Schedule and rewards are provisional.",
+          "kind": "event",
+          "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "tier": "estimate",
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+        },
+        {
+          "id": "teatime-treasure-hunt",
+          "name": "Teatime Treasure Hunt",
+          "start": "2027-01-20T21:00Z",
+          "end": "2027-02-02T22:00Z",
+          "a": 400,
+          "note": "Look for hidden treasure. The Solid Dice amount is unknown and excluded.",
+          "kind": "event",
+          "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "tier": "estimate",
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+        },
+        {
+          "id": "daily",
+          "name": "Daily missions",
+          "a": 2520,
+          "kind": "routine",
+          "note": "Assumes 42 days at 60 Annulith. Enter the total you collected so far.",
+          "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "tier": "estimate",
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+        },
+        {
+          "id": "rails",
+          "name": "Beyond the Rails",
+          "a": 2400,
+          "kind": "routine",
+          "note": "Assumes three full rotations. This is the least certain part of the estimate.",
+          "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "tier": "estimate",
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+        },
+        {
+          "id": "story",
+          "name": "Quests, trials and achievements",
+          "a": 1340,
+          "kind": "routine",
+          "note": "Estimated combined story, character trial and achievement rewards.",
+          "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "tier": "estimate",
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+        },
+        {
+          "id": "shops",
+          "name": "Exchange shops",
+          "d": 15,
+          "kind": "routine",
+          "note": "Assumes you can afford the available shop exchanges.",
+          "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "tier": "estimate",
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+        }
+      ],
+      "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
+      "title": "Crimson Vows and Final Bows"
+    }
+  ]
+}
