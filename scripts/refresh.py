@@ -150,14 +150,17 @@ def build(items, tracker, previous):
     patches = {p["version"]:p for p in previous.get("patches", [])}
     parsed = [p for item in items if (p:=parse_notice(*item))]
     version, amounts = reported(tracker)
-    if not parsed or not any(p["version"] and p["end"] for p in parsed):
+    if not any((p["version"] and p["end"]) or
+               (not p["version"] and any(q["start"] <= p["start"] < q["end"] for q in patches.values()))
+               for p in parsed):
         raise ValueError("No parseable Global update notice. Keeping previous feed.")
     for part in sorted(parsed, key=lambda p:(p["start"],p["source"].startswith(NEWS))):
         if part["version"] and part["end"]:
             k = part["version"]
             if k not in patches:
                 patches[k] = dict(part, rows=[])
-            patches[k].update(start=part["start"], end=part["end"], source=part["source"])
+            if part["start"] <= patches[k]["start"]:
+                patches[k].update(start=part["start"], end=part["end"], source=part["source"])
         elif not part["version"]:
             match = [p for p in patches.values() if p["start"] <= part["start"] < p["end"]]
             if not match:

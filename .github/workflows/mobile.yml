@@ -34,7 +34,7 @@ jobs:
           grep -Fq "MARKETING_VERSION = $version;" ios/App/App.xcodeproj/project.pbxproj
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
       - run: npm ci
-      - run: npm test && python3 tests/signing.py && npm run build
+      - run: npm test && python3 tests/refresh.py && python3 tests/signing.py && npm run build
       - run: npx cap sync android && cd android && bash gradlew assembleRelease
       - name: Check update rules with disposable keys and inspect release manifest
         run: |
@@ -57,6 +57,48 @@ jobs:
           name: Nightplume-Android-unsigned
           path: bundle/
           if-no-files-found: error
+
+      - name: Verify the separate development APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish rewards preview'
+        run: |
+          (cd android && bash gradlew assembleDebug)
+          tools="$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")"
+          mkdir preview
+          apk=preview/Nightplume-Rewards-preview.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/preview.txt"
+          grep -F "package: name='app.hethereau.nightplume.global.dev'" "$RUNNER_TEMP/preview.txt"
+          cp bundle/files/*-preview.html preview/Nightplume-Rewards-preview.html
+          (cd preview && sha256sum *.apk *.html > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish rewards preview'
+        with:
+          name: Nightplume-Rewards
+          path: preview/
+          if-no-files-found: error
+
+  rewards-preview:
+    needs: android
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish rewards preview'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Nightplume-Rewards
+          path: preview
+      - name: Publish the testing build and verify both downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create preview-rewards-1 --target "$GITHUB_SHA" --prerelease \
+            --title "Nightplume · Rewards preview" \
+            --notes "Unofficial NTE Global companion. Pulls now estimates free limited pulls. See the current patch, adjust a next-patch scenario, and mark rewards as collected in Calendar. Estimates can change. No account access or automatic claims. Android testing build installs separately as Nightplume Dev with a temporary debug key. Progress stays in that installation and is lost on uninstall. The HTML demo uses sample entries. No permanent signing setup is needed." preview/*
+          gh release download preview-rewards-1 -D check
+          (cd check && sha256sum -c SHA256SUMS.txt)
 
   ios:
     runs-on: macos-latest

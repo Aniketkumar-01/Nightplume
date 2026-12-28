@@ -26,6 +26,14 @@ Details: Win Annulith x9999."""
         result=f['parse_notice']('Version 1.6 Update Notice',body,'url')
         self.assertEqual([r.get("a") for r in result["rows"]],[300,None,None])
         self.assertEqual(result['rows'][1]['d'],10)
+    def test_mid_patch_notice_with_only_cached_main_notice(self):
+        previous={"patches":[dict(version="2.0", start="2027-02-03T03:00Z",
+                      end="2027-03-17T03:00Z", rows=[])]}
+        text="""● Maintenance Period: Feb 24, 2027, 06:00 – 11:00 (UTC+8)
+● Maintenance Compensation: Annulith x300"""
+        feed=f["build"]([("Server Maintenance Notice",text,"url")],"",previous)
+        self.assertEqual(feed["patches"][0]["rows"][0]["a"],300)
+        self.assertEqual(feed["patches"][0]["start"],"2027-02-03T03:00Z")
     def test_preserve_last_good_feed(self):
         with self.assertRaises(ValueError):
             f['build']([], "", {})

@@ -1,8 +1,17 @@
+import bundled from "./data/feed.json";
+import {
+  FEED_URL,
+  validFeed,
+  schedule,
+  rowState,
+  total,
+  projection,
+} from "./rewards.js";
+import "./rewards.css";
 import { Clipboard } from "@capacitor/clipboard";
 import { Preferences } from "@capacitor/preferences";
 import {
   day,
-  stats,
   initial,
   catalog,
   types,
@@ -34,8 +43,9 @@ import {
   ArrowUpRight,
   Copy,
   X,
-  Settings2,
-  Undo2,
+  RefreshCw,
+  Mail,
+  Dices,
   createElement,
   Orbit,
   Sparkles,
@@ -59,7 +69,6 @@ const $ = (s) => document.querySelector(s);
 const key = "nightplume-v1";
 let data = initial(),
   tab = 0,
-  pool = 0,
   today = day();
 const tabs = ["Home", "Pulls", "Builds", "Profile"];
 const tabsArt = [
@@ -148,7 +157,10 @@ function home() {
 function eventsPanel() {
   const current = events(data.calendar).filter((v) => v.end > Date.now());
   return (
-    head("Upcoming", route("calendar", "Calendar")) +
+    head("Global events", route("calendar", "Calendar")) +
+    statusBar() +
+    (eventList() || empty("No Global events listed. Check for updates.")) +
+    head("My deadlines") +
     (current.map(eventRow).join("") ||
       empty("Add an event or banner to track its deadline here.")) +
     btn("event", icon(Plus) + " Add event", "text") +
@@ -200,81 +212,414 @@ function todayPanel() {
     btn("task", icon(Plus) + " Add task", "text") +
     "</div>" +
     calendarSummary() +
-    head(
-      "Pull tracker",
-      btn("tab:1", "View pulls " + icon(ChevronRight), "text"),
-    ) +
-    '<div class="counters">' +
-    data.pools
-      .map((p, i) =>
-        btn(
-          "pool:" + i,
-          "<small>" +
-            p.name +
-            "</small><strong>" +
-            stats(p.events, p.limit).pity +
-            "</strong>",
-        ),
-      )
-      .join("") +
-    "</div>" +
-    empty("Pulls since your last S-rank in each pool.") +
+    previewIncome() +
     rosterSummary()
   );
 }
-function pulls() {
-  const p = data.pools[pool],
-    s = stats(p.events, p.limit);
+let feed = bundled,
+  patchTab = "This patch",
+  scope = "All sources",
+  checking = false,
+  syncMessage = "";
+const feedKey = "nightplume-events-v1";
+const labels = {
+  official: "Official",
+  reported: "Reported",
+  estimate: "Estimate",
+};
+const number = (n) => n.toLocaleString("en-US");
+const stamp = (d, withTime = false) =>
+  new Date(d).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
+  });
+const rowsFor = (p) =>
+  p ? p.rows.map((r) => rowState(p, r, data.collected)) : [];
+const amount = (a, d) =>
+  [a ? number(a) + " Annulith" : "", d ? number(d) + " Solid Dice" : ""]
+    .filter(Boolean)
+    .join(" + ");
+const totalText = (t) =>
+  number(t.pulls) +
+  (t.pulls === 1 ? " pull" : " pulls") +
+  (t.remainder ? " + " + t.remainder + " Annulith" : "");
+const allRows = () => feed.patches.flatMap(rowsFor);
+function statusBar() {
+  const stale = Date.now() - Date.parse(feed.checked) > 36 * 3600000;
   return (
-    '<h1>Pull tracker</h1><div class="switch">' +
-    data.pools
-      .map((v, i) => btn("pool:" + i, v.name, i === pool ? "active" : ""))
-      .join("") +
-    "</div>" +
-    head(
-      "Since last S-rank",
-      btn("limit", icon(Settings2) + " Target", "text"),
+    '<div class="feedStatus"><span>' +
+    esc(
+      syncMessage ||
+        (stale ? "Older data · " : "Checked ") + stamp(feed.checked, true),
     ) +
-    '<div class="number">' +
-    s.pity +
-    (p.limit ? " <em>/ " + p.limit + "</em>" : "") +
-    "</div>" +
-    (p.limit
-      ? meter(s.pity, p.limit) +
-        empty(s.left ? s.left + " to your target" : "Target reached")
-      : empty("Choose a target to track your progress.")) +
-    '<div class="actions">' +
-    btn("one", "+1") +
-    btn("ten", "+10") +
-    btn("log", "Add pulls", "primary") +
-    "</div>" +
+    "</span>" +
+    btn("sync", icon(RefreshCw) + (checking ? "Checking" : "Refresh"), "text") +
+    "</div>"
+  );
+}
+
+async function refresh(manual = false) {
+  if (checking) return;
+  if (!manual && Date.now() - lastCheck < 3600000) return;
+  lastCheck = Date.now();
+  checking = true;
+  if (manual) {
+    syncMessage = "Checking for notices…";
+    render();
+  }
+  const control = new AbortController(),
+    timer = setTimeout(() => control.abort(), 10000);
+  let changed = false;
+  try {
+    const response = await fetch(FEED_URL, {
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      cache: "no-cache",
+      signal: control.signal,
+    });
+    if (!response.ok) throw Error();
+    const raw = await response.text();
+    if (raw.length > 500000) throw Error();
+    const fresh = JSON.parse(raw);
+    if (
+      !validFeed(fresh) ||
+      Date.parse(fresh.checked) < Date.parse(feed.checked) ||
+      Date.parse(fresh.checked) > Date.now() + 3600000
+    )
+      throw Error();
+    changed = fresh.checked !== feed.checked || !!syncMessage;
+    feed = fresh;
+    try {
+      localStorage.setItem(feedKey, raw);
+    } catch {}
+    syncMessage = "";
+  } catch {
+    syncMessage = "Saved schedule · " + stamp(feed.checked);
+  } finally {
+    clearTimeout(timer);
+    checking = false;
+    if (
+      (manual || changed || syncMessage || page === "calendar" || tab === 1) &&
+      !dlg.open &&
+      (page === "calendar" || (!page && (tab === 1 || tab === 0)))
+    )
+      render();
+  }
+}
+let lastCheck = 0;
+function rewardRow(r) {
+  const counted = r.a || r.d;
+  const small = r.done
+    ? r.status
+    : r.skip
+      ? "Skipped"
+      : r.ended
+        ? "Ended"
+        : r.future
+          ? "Starts " + stamp(r.start)
+          : r.server
+            ? "Server time"
+            : r.status === "In progress"
+              ? "In progress"
+              : r.end
+                ? "Until " + stamp(Date.parse(r.end) - 1)
+                : "Patch reward";
+  const amounts = amount(r.a, r.d);
+  const reward = counted
+    ? (r.earnedA || r.earnedD) && !r.done && !r.skip
+      ? "Left · " + amount(r.a - r.earnedA, r.d - r.earnedD)
+      : amounts
+    : r.id === "stamina-recharge"
+      ? "Double rewards"
+      : "Amount unknown";
+  return btn(
+    "reward:" + r.key,
+    '<span class="rewardSymbol ' +
+      r.tier +
+      '">' +
+      icon(
+        r.done
+          ? CircleCheck
+          : r.d
+            ? Dices
+            : r.kind === "mail"
+              ? Mail
+              : r.kind === "routine"
+                ? Clock3
+                : Gem,
+      ) +
+      "</span>" +
+      "<span><b>" +
+      esc(r.name) +
+      "</b><small>" +
+      esc(small) +
+      " · " +
+      labels[r.tier] +
+      '</small></span><span class="value">' +
+      esc(reward) +
+      "</span>" +
+      icon(ChevronRight),
+    "rewardRow" + (r.done || r.skip ? " finished" : ""),
+  );
+}
+function eventList(limit = Infinity) {
+  const rows = allRows()
+    .filter((r) => r.kind === "event" && !r.ended)
+    .sort(
+      (a, b) =>
+        Number(a.done || a.skip) - Number(b.done || b.skip) ||
+        Number(a.future) - Number(b.future) ||
+        Date.parse(a.end) - Date.parse(b.end),
+    );
+  const visible =
+    limit === Infinity ? rows : rows.filter((r) => !r.done && !r.skip);
+  return visible.slice(0, limit).map(rewardRow).join("");
+}
+function detail(r) {
+  if (!r) return;
+  const value = amount(r.a, r.d);
+  const date = r.end
+    ? "<p>" +
+      stamp(r.start, true) +
+      " – " +
+      stamp(Date.parse(r.end) - 60000, true) +
+      (r.server ? " · Server time" : " · Device time") +
+      "</p>"
+    : "";
+  const details =
+    '<div class="rewardDetail"><b>' +
+    esc(value || "No pull amount listed") +
+    "</b><span>" +
+    labels[r.tier] +
+    "</span></div>" +
+    date +
+    (r.note ? empty(esc(r.note)) : "") +
+    link(
+      r.source,
+      r.source.includes("gachafans") ? "Community schedule" : "Global notice",
+    ) +
+    (r.rewardSource && r.rewardSource !== r.source
+      ? link(
+          r.rewardSource,
+          r.tier === "reported"
+            ? "NTE Build · Reward count"
+            : "GachaFans · Estimate",
+        )
+      : "");
+  if (r.future)
+    return modal(
+      esc(r.name),
+      details + empty("Progress opens when this event begins."),
+      () => {},
+      "Close",
+    );
+  const saveEntry = (v) => {
+    (data.collected ??= {})[r.key] = v;
+  };
+  const form =
+    (r.a
+      ? num("Annulith collected · up to " + number(r.a), "a", r.earnedA, 0, r.a)
+      : "") +
+    (r.d
+      ? num("Solid Dice collected · up to " + r.d, "d", r.earnedD, 0, r.d)
+      : "");
+  return modal(
+    esc(r.name),
+    details +
+      '<div class="recordReward">' +
+      (form ||
+        '<label class="row">Completed<input name="completed" type="checkbox" ' +
+          (r.done ? "checked" : "") +
+          "></label>") +
+      "</div>" +
+      (form
+        ? btn("full:" + r.key, icon(Check) + " Mark all collected", "text")
+        : "") +
+      '<label class="row">Skip remaining rewards<input name="skip" type="checkbox" ' +
+      (r.skip ? "checked" : "") +
+      "></label>" +
+      empty("Saved on this device. Claim rewards in NTE first."),
+    (v) =>
+      saveEntry({
+        a: Number(v.a || 0),
+        d: Number(v.d || 0),
+        skip: !!v.skip,
+        done: !!v.completed,
+      }),
+    "Save progress",
+  );
+}
+function pullCard(t, subtitle) {
+  return (
+    '<div class="pullCard"><div><span>' +
+    esc(subtitle) +
+    "</span><div><strong>" +
+    number(t.pulls) +
+    "</strong> limited pulls</div></div>" +
+    '<div class="math"><span>' +
+    icon(Gem) +
+    number(t.a) +
+    " Annulith</span><span>" +
+    icon(Dices) +
+    number(t.d) +
+    " Solid Dice</span></div></div>" +
+    '<p class="formula">160 Annulith per pull · ' +
+    t.remainder +
+    " Annulith left over</p>"
+  );
+}
+function nextPlan(latest) {
+  const forecast = projection(latest, data.plansByPatch?.[latest.version]),
+    p = forecast.plan;
+  const entries = [
+    [
+      "Daily missions",
+      p.days + " days × 60",
+      number(p.days * 60) + " Annulith",
+    ],
+    ["Events", "All event rewards", number(p.events) + " Annulith"],
+    [
+      "Other sources",
+      "Mail, story and challenges",
+      number(p.other) + " Annulith",
+    ],
+    ["Solid Dice", "Logins and shops", number(p.dice) + " dice"],
+  ];
+  return (
+    pullCard(forecast, "Your estimate") +
     empty(
-      "Use +1 or +10 for pulls without an S-rank. If you got an S-rank, tap Add pulls and record up to that pull first.",
+      "The next patch’s rewards haven’t been published here. This plan uses v" +
+        latest.version +
+        " as a starting point. Adjust it to match what you expect to play.",
     ) +
+    head("Assumptions", btn("planIncome", icon(Pencil) + " Edit", "text")) +
+    entries
+      .map(([title, sub, value]) =>
+        btn(
+          "planIncome",
+          "<span><b>" +
+            title +
+            "</b><small>" +
+            sub +
+            "</small></span><em>" +
+            value +
+            "</em>" +
+            icon(ChevronRight),
+          "line",
+        ),
+      )
+      .join("") +
+    btn("restorePlan", "Reset to v" + latest.version + " estimates", "text") +
+    link(latest.source, "Latest Global notice")
+  );
+}
+function pulls() {
+  const { current, next, latest } = schedule(feed);
+  const p = patchTab === "Next patch" ? next : current;
+  const top =
+    '<h1 class="plannerTitle">Pull planner</h1>' +
+    segmented("patchTab", ["This patch", "Next patch"], patchTab) +
+    statusBar();
+  if (!p) {
+    if (patchTab === "Next patch" && latest) return top + nextPlan(latest);
+    return (
+      top +
+      empty(
+        "No matching Global notice yet. Refresh to check for the next update.",
+      ) +
+      link(
+        "https://nte.perfectworld.com/en/article/news/gamenews/index.html",
+        "NTE Global news",
+      )
+    );
+  }
+  const rows = rowsFor(p).filter((r) =>
+    scope === "Official only"
+      ? r.tier === "official"
+      : scope === "All sources" || r.tier !== "estimate",
+  );
+  const t = total(rows),
+    official = total(rows.filter((r) => r.tier === "official"));
+  const group = (title, items) =>
+    items.length ? head(title) + items.map(rewardRow).join("") : "";
+  return (
+    top +
+    pullCard(
+      t,
+      "v" +
+        p.version +
+        " · " +
+        (rows.some((r) => r.tier === "estimate")
+          ? "Full patch estimate"
+          : scope === "Official only"
+            ? "Official amounts"
+            : "Published amounts"),
+    ) +
+    '<div class="estimateSwitch">' +
+    segmented(
+      "amountScope",
+      ["All sources", "No estimates", "Official only"],
+      scope,
+    ) +
+    "</div>" +
+    (patchTab === "This patch"
+      ? '<div class="incomeProgress"><div><b>' +
+        totalText(t.earned) +
+        "</b><span>Collected</span></div><div><b>" +
+        totalText(t.left) +
+        "</b><span>Left incl. upcoming</span></div></div>"
+      : "") +
+    '<p class="explainer">' +
+    (p.title ? esc(p.title) + " · " : "") +
+    stamp(p.start) +
+    " – " +
+    stamp(Date.parse(p.end) - 1) +
+    ". " +
+    (patchTab === "This patch"
+      ? "Tap a source to record rewards. The balance can include missed days."
+      : "Amounts may change before launch.") +
+    "</p>" +
+    group(
+      "Events",
+      rows.filter((r) => r.kind === "event"),
+    ) +
+    group(
+      "Other rewards",
+      rows.filter((r) => r.kind !== "event"),
+    ) +
+    head("How it’s counted") +
+    empty(
+      "Official amounts total " +
+        (amount(official.a, official.d) || "no confirmed rewards yet") +
+        ". Reported amounts come from community checks in the game. Estimates assume full completion. Unknown rewards, paid items, standard dice and Arc keys are excluded.",
+    ) +
+    link(p.source, "Global update notice") +
+    link("https://www.ntebuild.com/pull-count", "NTE Build · Rewards")
+  );
+}
+function previewIncome() {
+  const { current } = schedule(feed);
+  if (!current) return "";
+  const t = total(rowsFor(current));
+  return (
     head(
-      "History",
-      p.events.length ? btn("undo", icon(Undo2) + " Undo", "text") : "",
+      "Pull planner",
+      btn("tab:1", "View details " + icon(ChevronRight), "text"),
     ) +
-    "<small>" +
-    s.total +
-    " pulls &nbsp; / &nbsp; " +
-    s.hits +
-    " S-rank</small>" +
-    (p.events.length
-      ? p.events
-          .slice()
-          .reverse()
-          .map(
-            (e) =>
-              '<div class="row"><span>+' +
-              e.n +
-              (e.hit ? " · S-rank" : "") +
-              "</span><small>" +
-              new Date(e.time).toLocaleDateString() +
-              "</small></div>",
-          )
-          .join("")
-      : empty("No pulls recorded for this banner."))
+    btn(
+      "tab:1",
+      icon(Dices) +
+        "<span><b>v" +
+        current.version +
+        " · " +
+        number(t.pulls) +
+        " limited pulls</b><small>Full patch estimate</small></span><em>" +
+        t.left.pulls +
+        " unmarked</em>" +
+        icon(ChevronRight),
+      "line",
+    )
   );
 }
 function builds() {
@@ -328,7 +673,7 @@ function resources() {
       "https://www.icy-veins.com/neverness-to-everness/banners",
       "Banner schedule",
     ) +
-    link("https://nte.stardb.gg/tracker/", "StarDB · Roll history")
+    link("https://www.ntebuild.com/pull-count", "NTE Build · Pull rewards")
   );
 }
 function profile() {
@@ -368,6 +713,9 @@ function profile() {
       preview
         ? "Sample data stays in this tab. Use a sample UID."
         : "Entries are saved on this device. No NTE account is connected.",
+    ) +
+    empty(
+      "Nightplume checks its public Global calendar on GitHub. Your progress and UID stay on this device.",
     ) +
     link("https://ntemeta.com/characters/", "Character data · NTE Meta") +
     btn("reset", preview ? "Reset demo" : "Clear local data", "danger")
@@ -459,8 +807,7 @@ function modal(title, body, fn, submit = "Save", extra = "") {
       if (title === "Add event") {
         category = "All";
         if (page !== "calendar") openPage("calendar");
-      } else
-        go({ "Daily task": 0, "Add pulls": 1, "Add build": 2 }[title] ?? tab);
+      } else go({ "Daily task": 0, "Add build": 2 }[title] ?? tab);
       window.scrollTo(0, 0);
     }
     dlg.close();
@@ -520,11 +867,55 @@ document.addEventListener("click", async (e) => {
   if (!action) return;
   e.preventDefault();
   const [op, arg] = action.split(":"),
-    i = Number(arg),
-    p = data.pools[pool];
-  const record = (n, hit = false) =>
-    p.events.push({ n, hit, time: Date.now() });
+    i = Number(arg);
   switch (op) {
+    case "planner":
+      dlg.close();
+      patchTab = "This patch";
+      return go(1);
+    case "patchTab":
+      patchTab = arg;
+      return render();
+    case "amountScope":
+      scope = arg;
+      return render();
+    case "sync":
+      return refresh(true);
+    case "reward":
+      return detail(allRows().find((r) => r.key === arg));
+    case "full": {
+      const r = allRows().find((row) => row.key === arg);
+      if (!r || r.future) return;
+      (data.collected ??= {})[arg] = { a: r.a, d: r.d, done: true };
+      dlg.close();
+      return save();
+    }
+    case "planIncome": {
+      const latest = schedule(feed).latest;
+      if (!latest) return;
+      const { plan } = projection(latest, data.plansByPatch?.[latest.version]);
+      return modal(
+        "Edit estimate",
+        num("Daily missions · days at 60", "days", plan.days, 0, 90) +
+          num("Event Annulith", "events", plan.events, 0, 999999) +
+          num("Other Annulith", "other", plan.other, 0, 999999) +
+          num("Solid Dice", "dice", plan.dice, 0, 9999),
+        (v) => {
+          (data.plansByPatch ??= {})[latest.version] = {
+            days: +v.days,
+            events: +v.events,
+            other: +v.other,
+            dice: +v.dice,
+          };
+        },
+        "Save estimate",
+      );
+    }
+    case "restorePlan": {
+      const latest = schedule(feed).latest;
+      if (latest && data.plansByPatch) delete data.plansByPatch[latest.version];
+      return save();
+    }
     case "open":
       if (
         arg === "characters" &&
@@ -752,7 +1143,7 @@ document.addEventListener("click", async (e) => {
         "</section>" +
         [
           ["task", "Add task", 0],
-          ["log", "Add pulls", 1],
+          ["planner", "Plan pulls", 1],
           ["plan", "Add build", 2],
           ["event", "Add event", 1],
         ]
@@ -797,9 +1188,6 @@ document.addEventListener("click", async (e) => {
       );
     case "tab":
       return go(i);
-    case "pool":
-      pool = i;
-      return go(1);
     case "close":
       return dlg.close();
     case "task":
@@ -831,60 +1219,6 @@ document.addEventListener("click", async (e) => {
         empty(esc(data.tasks[i].name)),
         () => data.tasks.splice(i, 1),
         "Remove",
-      );
-    case "one":
-      record(1);
-      break;
-    case "ten":
-      record(10);
-      break;
-    case "undo":
-      p.events.pop();
-      break;
-    case "limit":
-      return modal(
-        "Pull target",
-        field(
-          "Target · 0 clears it",
-          "limit",
-          p.limit,
-          'required type="number" min="0" max="9999"',
-        ),
-        (v) => (p.limit = +v.limit),
-      );
-    case "log":
-      return modal(
-        "Add pulls",
-        '<label>Banner<select name="pool">' +
-          data.pools
-            .map(
-              (v, j) =>
-                '<option value="' +
-                j +
-                '" ' +
-                (j === pool ? "selected" : "") +
-                ">" +
-                v.name +
-                "</option>",
-            )
-            .join("") +
-          "</select></label>" +
-          field(
-            "Number of pulls",
-            "n",
-            1,
-            'required type="number" min="1" max="9999"',
-          ) +
-          '<label class="row">Last pull was S-rank<input type="checkbox" name="hit"></label>',
-        (v) => {
-          pool = +v.pool;
-          data.pools[pool].events.push({
-            n: +v.n,
-            hit: !!v.hit,
-            time: Date.now(),
-          });
-        },
-        "Save",
       );
     case "plan": {
       const preset = arg?.startsWith("new-");
@@ -958,7 +1292,7 @@ document.addEventListener("click", async (e) => {
         empty(
           preview
             ? "Restore the original sample entries in this browser tab?"
-            : "This permanently deletes your profile, tasks, pulls, builds, roster, events, exploration and battle records on this device.",
+            : "This permanently deletes your profile, tasks, reward progress, plans, builds, roster, events, exploration and battle records on this device.",
         ),
         () => {
           const onlineArt = data.onlineArt;
@@ -968,7 +1302,8 @@ document.addEventListener("click", async (e) => {
           phase = "Current";
           category = "All";
           homeSection = "Today";
-          pool = 0;
+          scope = "All sources";
+          patchTab = "This patch";
           positions.clear();
           if (preview) demo();
         },
@@ -1010,12 +1345,12 @@ addEventListener("popstate", (e) => {
 function summary() {
   const counts = [
     Object.keys(data.levels).length,
-    data.pools.reduce((n, p) => n + stats(p.events, p.limit).total, 0),
+    total(rowsFor(schedule(feed).current)).pulls,
     data.plans.length,
   ];
   return (
     '<div class="summary">' +
-    ["Characters", "Pulls", "Builds"]
+    ["Characters", "Est. pulls", "Builds"]
       .map((name, i) =>
         btn(
           [counts[0] ? "mine" : "open:characters", "tab:1", "tab:2"][i],
@@ -1242,7 +1577,7 @@ function calendarSummary() {
     head("Event calendar", route("calendar", "View all")) +
     (active.length
       ? active.map(eventRow).join("")
-      : btn("event", icon(Plus) + " Add a deadline", "text"))
+      : eventList(2) || btn("event", icon(Plus) + " Add a deadline", "text"))
   );
 }
 function calendar() {
@@ -1250,7 +1585,12 @@ function calendar() {
   return (
     top("Calendar") +
     segmented("category", ["All", "Events", "Banners"], category) +
-    head("Deadlines", btn("event", icon(Plus) + " Add event", "text")) +
+    (category === "Banners"
+      ? ""
+      : head("Global events") +
+        statusBar() +
+        (eventList() || empty("No published events in this period."))) +
+    head("My deadlines", btn("event", icon(Plus) + " Add event", "text")) +
     (rows.length
       ? rows.map(eventRow).join("")
       : empty(
@@ -1374,9 +1714,6 @@ function entry(collection, index, title, body, convert) {
 }
 function demo() {
   data.tasks[0].date = today;
-  [37, 12, 6].forEach((n, i) =>
-    data.pools[i].events.push({ n, time: Date.now(), hit: false }),
-  );
   data.levels = {
     Blackbird: 80,
     Daffodill: 75,
@@ -1426,8 +1763,32 @@ async function start() {
     const { value } = await Preferences.get({ key });
     if (value) data = { ...initial(), ...JSON.parse(value) };
   }
+  try {
+    const cached = JSON.parse(localStorage.getItem(feedKey));
+    if (
+      validFeed(cached) &&
+      cached.checked >= feed.checked &&
+      Date.parse(cached.checked) <= Date.now() + 3600000
+    )
+      feed = cached;
+  } catch {}
   render();
+  refresh();
+  addEventListener("online", () => refresh(true));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
+  });
+  setInterval(() => refresh(), 3600000);
+  let period = Math.floor(Date.now() / 60000);
   setInterval(() => {
+    if (
+      period !== Math.floor(Date.now() / 60000) &&
+      !dlg.open &&
+      (page === "calendar" || (!page && (tab === 1 || tab === 0)))
+    ) {
+      period = Math.floor(Date.now() / 60000);
+      render();
+    }
     if (today !== day()) {
       today = day();
       render();

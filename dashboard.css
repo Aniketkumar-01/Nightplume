@@ -327,6 +327,7 @@ html:has(dialog[open]) {
 /* One embedded city backdrop keeps the offline demo small. */
 .feature,
 .profileBanner,
+.pullCard,
 .best {
   background-image:
     linear-gradient(95deg, #080f21ed 1%, #0a0c1e77 54%, #0c132a18),

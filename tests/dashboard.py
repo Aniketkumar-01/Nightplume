@@ -15,6 +15,8 @@ with sync_playwright() as pw:
   errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   p.set_default_timeout(2800)
   p.route('https://nte.perfectworld.com/**',lambda route:route.abort())
+  p.add_init_script("Date.now=()=>Date.parse('2026-12-28T18:00Z')")
+  p.route('https://raw.githubusercontent.com/**',lambda route:route.fulfill(path=Path('data/feed.json'),headers={'Access-Control-Allow-Origin':'*'},content_type='application/json'))
   if not demo:
    def serve(route):
     path=route.request.url.split('https://nightplume.test/')[1] or 'index.html'
@@ -39,8 +41,24 @@ with sync_playwright() as pw:
   p.locator('.tools').wait_for()
   click('Spend stamina')
   quick('Add task');fill('name','Daily test');save()
-  quick('Add pulls');p.select_option('[name=pool]','2');fill('n',5);save()
-  assert p.locator('.number').inner_text()==('11' if demo else '5')
+  quick('Plan pulls')
+  def pulls():return p.locator('.pullCard strong').inner_text()
+  assert pulls()=='82'
+  click('Official only');assert pulls()=='13'
+  click('No estimates');assert pulls()=='20'
+  click('All sources')
+  event=p.locator('[data-a="reward:1.6/anomaly-rumble"]').first
+  event.click();fill('a',300);save()
+  assert 'Left · 300 Annulith' in event.inner_text()
+  click('Refresh');p.locator('.feedStatus button').get_by_text('Refresh').wait_for()
+  assert 'Left · 300 Annulith' in event.inner_text()
+  click('Next patch');click('Edit');fill('days',30);save()
+  assert pulls()=='78'
+  click('This patch');home();open1('Calendar')
+  assert 'Left · 300 Annulith' in event.inner_text()
+  event.click();click('Mark all collected')
+  assert 'Collected' in event.inner_text()
+  home();p.locator('.tools').wait_for()
   quick('Add build');fill('name','My build');save()
   assert 'Test arc' in p.text_content('main')
   quick('Add event');fill('name','Test event');p.select_option('[name=kind]','Banners');save()
@@ -59,6 +77,9 @@ with sync_playwright() as pw:
    if t=='Records':click('Previous')
    assert v in p.text_content('main'),(t,p.text_content('main'))
    home()
+  quick('Plan pulls')
+  assert 'Collected' in event.inner_text()
+  click('Next patch');assert pulls()=='78'
   assert not errors,errors
   print('all UI and saved data tests passed',demo,flush=True)
   p.close()
@@ -68,6 +89,7 @@ with sync_playwright() as pw:
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.route("https://nte.perfectworld.com/**", lambda route: route.abort())
+ p.route("https://raw.githubusercontent.com/**", lambda route:route.abort())
  p.goto(Path('.preview/Nightplume-Dashboard.html').absolute().as_uri())
  p.locator('.daily').wait_for()
  assert not p.locator('.loading').count()
