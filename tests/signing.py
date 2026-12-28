@@ -20,6 +20,15 @@ class SigningTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 verify(replace(second, **changes), "0.2.2", [first])
 
+    def test_sdk_certificate_output(self):
+        for prefix in ["Signer #1", "V3.0 Signer:"]:
+            line = prefix + " certificate SHA-256 digest: " + "ab" * 32
+            self.assertEqual(signing["signer"](line), "ab" * 32)
+            with self.assertRaises(ValueError):
+                signing["signer"](line + "\n" + line)
+            with self.assertRaises(ValueError):
+                signing["signer"]("CN=Android Debug\n" + line)
+
     def test_missing_history(self):
         with self.assertRaises(ValueError):
             verify(second, "0.2.2", [])

@@ -48,9 +48,10 @@ For iOS use a Mac with Xcode and run npx cap open ios. The GitHub workflow build
 
 One maintainer sets up the release key once. Keep an encrypted offline backup. Anyone with the backup can sign updates. Never paste it into a chat, issue or commit.
 
-1. On your private computer, install Python 3, JDK 21 and GitHub CLI. Sign in as the owner with gh auth login. Run `python scripts/setup-signing.py --upload` in this checkout. This creates a private backup under your home directory and sets the NIGHTPLUME_SIGNING Actions secret. If the secret already exists, the script stops.
-2. If a backup already exists, restore its exact one-line value to NIGHTPLUME_SIGNING in [Actions secrets](https://github.com/Aniketkumar-01/Nightplume/settings/secrets/actions) instead of generating a new key. The file includes both the password and encoded keystore. Protect it as a private key.
-3. To publish the prepared version, open [Mobile](https://github.com/Aniketkumar-01/Nightplume/actions/workflows/mobile.yml), choose Run workflow on main and enable the publish option. Later releases can also use a main commit named `Release vX.Y.Z` after updating package versions, build numbers and release notes.
+1. On your private Windows PC, run [setup-signing.py](scripts/setup-signing.py) with Python 3.10 or newer. Use `python -I scripts/setup-signing.py` from a checkout. The standalone script also works outside the checkout. It can install the GitHub CLI and JDK 21 with your approval.
+2. Sign in as the repository owner when prompted. Save your unique backup password in your password manager. Keep a secure second copy of `%USERPROFILE%\.nightplume\nightplume-release.p12`. The script sends a separately password-protected copy to the NIGHTPLUME_SIGNING Actions secret. It never uploads the PC password.
+3. The script starts the signed release. If you need to retry publishing, open [Mobile](https://github.com/Aniketkumar-01/Nightplume/actions/workflows/mobile.yml), choose Run workflow on main and enable the publish option. Later releases can also use a main commit named `Release vX.Y.Z` after updating package versions, build numbers and release notes.
+4. If the secret is ever lost, restore the original .p12 to that same private location before rerunning the script. It refuses to overwrite a configured secret or replace a missing key after the first signed release.
 
 The build job never receives the release key. A separate job signs the release, checks the Android ID, certificate and increasing version code against previous signed APKs, and verifies the published downloads. If the key is missing, publication stops.
 

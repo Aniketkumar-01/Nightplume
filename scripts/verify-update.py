@@ -26,11 +26,17 @@ def inspect_apk(path):
         raise ValueError("Release APK must not be debuggable")
     verified = subprocess.check_output(
         [tools / "apksigner", "verify", "--print-certs", path], text=True)
-    fingerprints = re.findall(r"^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})$",
-                              verified, re.MULTILINE)
+    return Apk(fields["name"], int(fields["versionCode"]), fields["versionName"], signer(verified))
+
+
+def signer(verified):
+    # Android Build Tools report either "Signer #1" or "V3.0 Signer:".
+    fingerprints = re.findall(
+        r"^(?:Signer #\d+|V[0-9.]+ Signer:) certificate SHA-256 digest: ([0-9a-fA-F]{64})$",
+        verified, re.MULTILINE)
     if len(fingerprints) != 1 or "CN=Android Debug" in verified:
         raise ValueError("Expected exactly one release certificate")
-    return Apk(fields["name"], int(fields["versionCode"]), fields["versionName"], fingerprints[0])
+    return fingerprints[0].lower()
 
 
 def verify(candidate, version, prior):
