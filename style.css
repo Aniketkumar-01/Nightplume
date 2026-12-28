@@ -777,7 +777,7 @@ dialog a {
   }
 }
 .feature {
-  background: #151327 url(./art/city.png) center/cover;
+  background: #151327 center/cover;
 }
 .feature:before {
   opacity: 0.06;

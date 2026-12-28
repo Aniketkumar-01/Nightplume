@@ -11,13 +11,14 @@ import {
   events,
   best,
 } from "./model.js";
-import { drawMeter } from "./meter.js";
+import { fillMeter } from "./meter.js";
+import { poster, portrait, toolArt } from "./artwork.js";
 import "./style.css";
 import "./dashboard.css";
 import {
   CalendarDays,
   MapPinned,
-  UsersRound,
+  SlidersHorizontal,
   Swords,
   ChevronLeft,
   Search,
@@ -46,6 +47,9 @@ import {
   Star,
 } from "lucide";
 const preview = import.meta.env.MODE === "preview";
+let homeSection = "Today";
+const positions = new Map();
+history.scrollRestoration = "manual";
 let page = "",
   category = "All",
   phase = "Current",
@@ -95,7 +99,7 @@ const meter = (n, max) =>
 const empty = (t) => `<p>${t}</p>`;
 const dlg = $("dialog");
 
-function save() {
+function save(refresh = true) {
   const value = JSON.stringify(data);
   if (preview) {
     try {
@@ -105,20 +109,85 @@ function save() {
     queue = queue
       .then(() => Preferences.set({ key, value }))
       .catch(() => alert("Save failed. Check your device storage."));
-  render();
+  if (refresh) render();
 }
+
+// The art is optional. Reserve space before loading and keep the local
+// artwork visible when offline, blocked or the publisher changes a URL.
+function onlineImage(url, cls, lazy = false) {
+  if (!url || data.onlineArt === false || !navigator.onLine) return "";
+  return `<img alt="" class="${cls}" src="${url}" referrerpolicy="no-referrer" ${lazy ? 'loading="lazy"' : ""} decoding="async">`;
+}
+document.addEventListener(
+  "load",
+  (e) => {
+    if (e.target instanceof HTMLImageElement) e.target.classList.add("loaded");
+  },
+  true,
+);
+
 function home() {
+  const panel =
+    homeSection === "Today"
+      ? todayPanel()
+      : homeSection === "Events"
+        ? eventsPanel()
+        : progressPanel();
+  return (
+    shortcuts() +
+    `<article class="feature">
+    ${onlineImage(poster, "poster")}
+    <div class="copy"><div class="grade"><b>S</b> ${icon(Orbit)} PSYCHE</div>
+    <h1>Blackbird</h1>
+    ${btn("intel", "View details " + icon(ChevronRight), "intel")}</div>
+    </article>
+    <div class="homeTabs">${segmented("section", ["Today", "Events", "Progress"], homeSection)}</div>
+    <div class="panel">${panel}</div>`
+  );
+}
+function eventsPanel() {
+  const current = events(data.calendar).filter((v) => v.end > Date.now());
+  return (
+    head("Upcoming", route("calendar", "Calendar")) +
+    (current.map(eventRow).join("") ||
+      empty("Add an event or banner to track its deadline here.")) +
+    btn("event", icon(Plus) + " Add event", "text") +
+    link("https://nte.perfectworld.com/en/", "Official NTE news") +
+    link(
+      "https://www.icy-veins.com/neverness-to-everness/banners",
+      "Banner schedule",
+    )
+  );
+}
+function progressPanel() {
+  const run = best(data.battles, "Current")[0];
+  return (
+    summary() +
+    rosterSummary() +
+    head("Exploration", route("exploration", "View all")) +
+    (data.places.length
+      ? data.places.slice(0, 3).map(areaRow).join("")
+      : btn("place", icon(Plus) + " Add area", "text")) +
+    head("Battle records", route("records", "View all")) +
+    (run
+      ? btn(
+          "open:records",
+          icon(Trophy) +
+            "<span><b>" +
+            esc(run.name) +
+            "</b><small>Best score this phase</small></span><em>" +
+            run.score.toLocaleString() +
+            "</em>" +
+            icon(ChevronRight),
+          "line",
+        )
+      : empty("Save a run in Records to see your best score."))
+  );
+}
+function todayPanel() {
   const done = data.tasks.filter((t) => t.date === today).length;
   return (
-    `<article class="feature">
-      <div class="copy"><div class="grade"><b>S</b> ${icon(Orbit)} PSYCHE</div>
-      <h1>Blackbird</h1>
-      ${btn("intel", "View details " + icon(ChevronRight), "intel")}
-      </div>
-    ${summary()}
-    </article>
-    ${shortcuts()}
-    <div class="daily"><div class="info"><h2>Daily tasks</h2><span aria-live="polite"><b>${done}</b> / ${data.tasks.length}</span></div>
+    `    <div class="daily"><div class="info"><h2>Daily tasks</h2><span aria-live="polite"><b>${done}</b> / ${data.tasks.length}</span></div>
     <canvas width="680" height="195" aria-label="${done} of ${data.tasks.length} tasks complete"></canvas></div>
     <div class="tasks">` +
     data.tasks
@@ -149,7 +218,8 @@ function home() {
       )
       .join("") +
     "</div>" +
-    empty("Pulls since your last S-rank in each pool.")
+    empty("Pulls since your last S-rank in each pool.") +
+    rosterSummary()
   );
 }
 function pulls() {
@@ -225,6 +295,29 @@ function builds() {
           "</p>",
       )
       .join("") +
+    resources()
+  );
+}
+function guides() {
+  return (
+    top("Guides") +
+    btn(
+      "intel",
+      onlineImage(poster, "poster") +
+        "<span>Blackbird</span><span>Combat guide " +
+        icon(ChevronRight) +
+        "</span>",
+      "feature guide",
+    ) +
+    head("Character tools") +
+    link("https://ntemeta.com/characters/", "Character data · NTE Meta") +
+    link("https://neverless.moe/", "Player builds · Neverless") +
+    resources() +
+    empty("External links open online.")
+  );
+}
+function resources() {
+  return (
     head("Resources") +
     link("https://nte.perfectworld.com/en/", "Official NTE news") +
     link(
@@ -240,7 +333,10 @@ function builds() {
 }
 function profile() {
   return (
-    "<h1>My profile</h1>" +
+    `<div class="profileBanner">
+    ${badge(catalog.find((c) => c.name === data.favorite) || catalog[0])}
+    <div><h1>${esc(data.nickname || "My profile")}</h1><span>${esc(data.region)} · ${preview ? "Demo" : "Local profile"}</span></div>
+    ${btn("edit", icon(Pencil), "", "Edit profile")}</div>` +
     summary() +
     shortcuts() +
     head("Player ID", btn("edit", data.uid ? "Edit" : "Add UID", "text")) +
@@ -257,6 +353,13 @@ function profile() {
       "Copy your UID and paste it on Neverless to see public builds, vehicles and property. In-app sync is unavailable.",
     ) +
     link("https://neverless.moe/", "Open Neverless") +
+    head("Appearance") +
+    '<label class="row">Online artwork<input name="onlineArt" type="checkbox" ' +
+    (data.onlineArt !== false ? "checked" : "") +
+    "></label>" +
+    empty(
+      "Loads original portraits from NTE’s website. Turn this off to use only local artwork.",
+    ) +
     head("About Nightplume") +
     empty(
       "Nightplume is an unofficial fan app for Neverness to Everness. It is not affiliated with or endorsed by Hotta Studio, Perfect World or Neverless.",
@@ -272,27 +375,34 @@ function profile() {
 }
 function render() {
   $("main").innerHTML =
-    `<header><span class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><path fill="#c1acff" d="M11 89Q24 61 18 49L30 51 19 41Q21 29 41 25L32 35Q63 24 89 9Q88 41 70 52L81 49Q74 68 51 70L60 62Q37 66 11 89Z"/><path fill="#14132b" d="M13 86Q29 52 44 42Q55 34 79 31Q66 57 30 61Z"/><path fill="#ffd35b" d="M26 57Q43 35 74 35Q61 58 26 57Z"/><path fill="#151224" d="M51 38 57 44 50 54 44 47Z"/><path fill="#f9edff" d="M32 35Q62 24 89 9L74 23 36 36Z"/><path fill="#ffda70" d="M22 10Q23 20 32 22Q23 23 22 34Q21 23 12 22Q21 21 22 10Z"/></svg>NIGHTPLUME</span>
+    (page
+      ? ""
+      : `<header><span class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none"><path fill="#c1acff" d="M11 89Q24 61 18 49L30 51 19 41Q21 29 41 25L32 35Q63 24 89 9Q88 41 70 52L81 49Q74 68 51 70L60 62Q37 66 11 89Z"/><path fill="#14132b" d="M13 86Q29 52 44 42Q55 34 79 31Q66 57 30 61Z"/><path fill="#ffd35b" d="M26 57Q43 35 74 35Q61 58 26 57Z"/><path fill="#151224" d="M51 38 57 44 50 54 44 47Z"/><path fill="#f9edff" d="M32 35Q62 24 89 9L74 23 36 36Z"/><path fill="#ffda70" d="M22 10Q23 20 32 22Q23 23 22 34Q21 23 12 22Q21 21 22 10Z"/></svg>NIGHTPLUME</span>
     <small>Unofficial NTE companion</small>
-    <span class='demo'>${preview ? "Demo" : "Local"}</span></header>` +
+    <span class='demo'>${preview ? "Demo" : "Local"}</span></header>`) +
     (page ? subpages[page] : [home, pulls, builds, profile][tab])();
-  if (!page && tab === 0)
-    drawMeter(
-      $("canvas"),
+  const canvas = $(".daily canvas");
+  if (canvas) {
+    const fraction =
       data.tasks.filter((t) => t.date === today).length /
-        (data.tasks.length || 1),
-    );
+      (data.tasks.length || 1);
+    fillMeter(canvas, fraction, fraction);
+  }
   const navigation = $("nav");
   navigation.setAttribute("aria-label", "Main");
   const controls = tabs.map((label, i) =>
     btn(
       "tab:" + i,
-      tabsArt[i][Number(i === tab)],
+      tabsArt[i][Number(i === tab)] + "<span>" + label + "</span>",
       i === tab ? "current" : "",
       label,
     ),
   );
-  controls.splice(2, 0, btn("quick", quickIcon, "quick", "Add"));
+  controls.splice(
+    2,
+    0,
+    btn("quick", quickIcon + "<span>Add</span>", "quick", "Add"),
+  );
   navigation.innerHTML = controls.join("");
   navigation.querySelector(".current").setAttribute("aria-current", "page");
   navigation.querySelector(".quick").setAttribute("aria-haspopup", "dialog");
@@ -314,7 +424,8 @@ const field = (
   `<label>${title}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
 function modal(title, body, fn, submit = "Save", extra = "") {
   const quick = dlg.className === "quickMenu" && dlg.open;
-  dlg.className = "";
+  dlg.className = "sheet";
+  dlg.scrollTop = 0;
   dlg.setAttribute("aria-label", title);
   dlg.innerHTML =
     "<form><section><h2>" +
@@ -341,8 +452,12 @@ function modal(title, body, fn, submit = "Save", extra = "") {
     }
     fn(values);
     if (quick) {
-      category = "All";
+      if (title === "Daily task") {
+        homeSection = "Today";
+        positions.set("Today", 0);
+      }
       if (title === "Add event") {
+        category = "All";
         if (page !== "calendar") openPage("calendar");
       } else
         go({ "Daily task": 0, "Add pulls": 1, "Add build": 2 }[title] ?? tab);
@@ -354,13 +469,41 @@ function modal(title, body, fn, submit = "Save", extra = "") {
   if (!dlg.open) dlg.showModal();
   else dlg.querySelector("input,select,textarea")?.focus();
 }
+function rootKey() {
+  return tab === 0 ? homeSection : tabs[tab];
+}
+function remember() {
+  positions.set(page || rootKey(), window.scrollY);
+}
+function displayRoute(direction, y = 0) {
+  render();
+  window.scrollTo(0, y);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    $("main").animate(
+      [
+        { opacity: 0.75, translate: direction + "px 0" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      { duration: 190, easing: "cubic-bezier(.2,.8,.2,1)" },
+    );
+  }
+}
 function go(n) {
-  if (page) history.replaceState(null, "");
+  const oldTab = tab;
+  const same = !page && n === tab;
+  remember();
+  if (page) {
+    // Consume the detail entry so Android Back cannot reopen a stale tab.
+    pendingTab = n;
+    history.back();
+    return;
+  }
   page = "";
   tab = n;
-  render();
-  window.scrollTo(0, 0);
+  history.replaceState({ tab }, "");
+  displayRoute(Math.sign(n - oldTab) * 12, same ? 0 : positions.get(rootKey()));
 }
+let pendingTab = null;
 dlg.addEventListener("click", (e) => {
   if (e.target !== dlg) return;
   const r = dlg.getBoundingClientRect();
@@ -383,9 +526,12 @@ document.addEventListener("click", async (e) => {
     p.events.push({ n, hit, time: Date.now() });
   switch (op) {
     case "open":
-      if (arg === "characters")
-        filters = { search: "", scope: "All", order: "High", type: "" };
-      if (arg === "calendar") category = "All";
+      if (
+        arg === "characters" &&
+        filters.scope === "Mine" &&
+        !Object.keys(data.levels).length
+      )
+        filters.scope = "All";
       return openPage(arg);
     case "mine":
       filters = { search: "", scope: "Mine", order: "High", type: "" };
@@ -393,6 +539,16 @@ document.addEventListener("click", async (e) => {
     case "back":
       if (history.state?.page === page) return history.back();
       return go(tab);
+    case "section": {
+      if (arg === homeSection) return;
+      remember();
+      const y = scrollY;
+      const top = $(".feature").getBoundingClientRect().bottom + y;
+      homeSection = arg;
+      render();
+      window.scrollTo(0, positions.get(rootKey()) ?? Math.min(y, top));
+      return;
+    }
     case "scope":
       filters.scope = arg;
       return render();
@@ -402,6 +558,35 @@ document.addEventListener("click", async (e) => {
     case "phase":
       phase = arg;
       return render();
+    case "filters": {
+      return modal(
+        "Filter characters",
+        select(
+          "type",
+          "Esper type",
+          ["", ...Object.keys(types)],
+          filters.type,
+        ) +
+          select("rank", "Rank", ["", "S", "A"], filters.rank || "").replace(
+            "All types",
+            "All ranks",
+          ) +
+          select("order", "Sort by", ["High", "Low", "Name"], filters.order)
+            .replace(">High<", ">Highest level<")
+            .replace(">Low<", ">Lowest level<"),
+        (v) => Object.assign(filters, v),
+        "Apply filters",
+        btn("resetOptions", "Reset", "text"),
+      );
+    }
+    case "resetOptions":
+      for (const [k, v] of Object.entries({
+        type: "",
+        rank: "",
+        order: "High",
+      }))
+        dlg.querySelector('[name="' + k + '"]').value = v;
+      return;
     case "clearFilters":
       filters = { scope: "All", search: "", order: "High", type: "" };
       return render();
@@ -446,6 +631,39 @@ document.addEventListener("click", async (e) => {
         () => delete data.levels[catalog[i].name],
         "Remove",
       );
+    case "details": {
+      const v = data.calendar[i];
+      if (!v) return;
+      return modal(
+        v.kind === "Banners" ? "Banner details" : "Event details",
+        '<div class="deadline">' +
+          icon(v.kind === "Banners" ? Gem : CalendarDays) +
+          "<h3>" +
+          esc(v.name) +
+          '</h3><em data-end="' +
+          v.end +
+          '">' +
+          remaining(v.end) +
+          "</em></div>" +
+          head("Ends at") +
+          "<p>" +
+          new Date(v.end).toLocaleString(undefined, {
+            dateStyle: "long",
+            timeStyle: "short",
+          }) +
+          " · Device time</p>" +
+          (v.notes ? '<p class="note">' + esc(v.notes) + "</p>" : "") +
+          btn(
+            "event:" + i,
+            icon(Pencil) +
+              " Edit " +
+              (v.kind === "Banners" ? "banner" : "event"),
+            "text",
+          ),
+        () => {},
+        "Done",
+      );
+    }
     case "event": {
       const v = data.calendar[i] || {};
       return entry(
@@ -464,11 +682,15 @@ document.addEventListener("click", async (e) => {
             "date",
             dateInput(v.end ?? Date.now() + 86400000),
             'type="datetime-local" required',
-          ),
+          ) +
+          '<label>Notes or rewards (optional)<textarea name="notes" maxlength="800">' +
+          esc(v.notes || "") +
+          "</textarea></label>",
         (v) => {
-          category = "All";
+          if (category !== "All") category = v.kind;
           return {
             name: v.name,
+            notes: v.notes,
             kind: v.kind,
             end: new Date(v.date).getTime(),
           };
@@ -586,8 +808,22 @@ document.addEventListener("click", async (e) => {
       });
     case "check": {
       let t = data.tasks[i];
+      const from =
+        data.tasks.filter((t) => t.date === today).length / data.tasks.length;
       t.date = t.date === today ? "" : today;
-      break;
+      const task = e.target.closest("button");
+      task.classList.toggle("done", !!t.date);
+      task.setAttribute("aria-pressed", String(!!t.date));
+      task.querySelector("i").innerHTML = t.date ? icon(Check) : "";
+      const done = data.tasks.filter((v) => v.date === today).length;
+      $(".daily b").textContent = done;
+      const canvas = $(".daily canvas");
+      canvas.setAttribute(
+        "aria-label",
+        done + " of " + data.tasks.length + " tasks complete",
+      );
+      fillMeter(canvas, from, done / data.tasks.length);
+      return save(false);
     }
     case "remove":
       return modal(
@@ -679,13 +915,20 @@ document.addEventListener("click", async (e) => {
       );
     case "edit":
       return modal(
-        "Player ID",
-        field(
-          "Player UID",
-          "uid",
-          data.uid,
-          'inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"',
-        ) +
+        "Edit profile",
+        field("Display name", "nickname", data.nickname, 'maxlength="24"') +
+          select(
+            "favorite",
+            "Profile character",
+            catalog.map((c) => c.name),
+            data.favorite || "Blackbird",
+          ) +
+          field(
+            "Player UID",
+            "uid",
+            data.uid,
+            'inputmode="numeric" pattern="[0-9]{1,24}" maxlength="24"',
+          ) +
           '<label>Server<select name="region">' +
           ["Asia", "Southeast Asia", "America", "Europe"]
             .map(
@@ -718,7 +961,15 @@ document.addEventListener("click", async (e) => {
             : "This permanently deletes your profile, tasks, pulls, builds, roster, events, exploration and battle records on this device.",
         ),
         () => {
+          const onlineArt = data.onlineArt;
           data = initial();
+          data.onlineArt = onlineArt;
+          filters = { search: "", scope: "All", order: "High", type: "" };
+          phase = "Current";
+          category = "All";
+          homeSection = "Today";
+          pool = 0;
+          positions.clear();
           if (preview) demo();
         },
         "Erase",
@@ -727,7 +978,7 @@ document.addEventListener("click", async (e) => {
   save();
 });
 
-const subpages = { characters, calendar, exploration, records };
+const subpages = { characters, calendar, exploration, records, guides };
 const route = (id, title) =>
   btn("open:" + id, title + " " + icon(ChevronRight), "text");
 const top = (title) =>
@@ -738,18 +989,23 @@ const top = (title) =>
   "</h1></div>";
 function openPage(id) {
   if (dlg.open) dlg.close();
+  remember();
   if (page) history.replaceState({ page: id, tab }, "");
-  else history.pushState({ page: id, tab }, "");
+  else {
+    history.replaceState({ tab }, "");
+    history.pushState({ page: id, tab }, "");
+  }
   page = id;
-  render();
-  window.scrollTo(0, 0);
+  displayRoute(24);
 }
 addEventListener("popstate", (e) => {
   if (dlg.open) dlg.close();
+  remember();
   page = e.state?.page || "";
-  tab = e.state?.tab ?? tab;
-  render();
-  window.scrollTo(0, 0);
+  tab = pendingTab ?? e.state?.tab ?? tab;
+  if (pendingTab !== null) history.replaceState({ tab }, "");
+  pendingTab = null;
+  displayRoute(page ? 24 : -18, positions.get(page || rootKey()));
 });
 function summary() {
   const counts = [
@@ -774,13 +1030,14 @@ function shortcuts() {
   return (
     '<div class="tools">' +
     [
-      ["characters", "Characters", UsersRound],
-      ["calendar", "Calendar", CalendarDays],
-      ["exploration", "Exploration", MapPinned],
-      ["records", "Records", Swords],
+      ["characters", "Characters"],
+      ["calendar", "Calendar"],
+      ["exploration", "Exploration"],
+      ["records", "Records"],
+      ["guides", "Guides"],
     ]
-      .map(([id, name, symbol]) =>
-        btn("open:" + id, "<span>" + icon(symbol) + "</span>" + name),
+      .map(([id, name]) =>
+        btn("open:" + id, toolArt(id) + "<span>" + name + "</span>"),
       )
       .join("") +
     "</div>"
@@ -851,7 +1108,9 @@ function badge(c) {
     palette[i] +
     '"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6">' +
     symbols[i] +
-    "</svg></span>"
+    "</svg>" +
+    onlineImage(portrait(c.name), "portrait", true) +
+    "</span>"
   );
 }
 function rosterSummary() {
@@ -911,18 +1170,38 @@ function characters() {
     icon(Search) +
     '<input type="search" name="search" aria-label="Search characters" placeholder="Search characters" value="' +
     esc(filters.search) +
-    '"></div><div class="pair">' +
-    select("type", "Esper type", ["", ...Object.keys(types)], filters.type) +
-    select("order", "Sort by", ["High", "Low", "Name"], filters.order)
-      .replace(">High<", ">Level ↓<")
-      .replace(">Low<", ">Level ↑<") +
-    '</div><div id="grid">' +
+    '"></div>' +
+    btn(
+      "filters",
+      icon(SlidersHorizontal) +
+        " Filters" +
+        (filters.type || filters.rank || filters.order !== "High"
+          ? " · " +
+            [
+              filters.type,
+              filters.rank,
+              filters.order === "Low"
+                ? "Level ↑"
+                : filters.order === "Name"
+                  ? "A–Z"
+                  : "",
+            ]
+              .filter(Boolean)
+              .join(" / ")
+          : ""),
+      "text filter",
+    ) +
+    '<div id="grid">' +
     characterGrid() +
     "</div>"
   );
 }
 document.addEventListener("input", (e) => {
   const k = e.target.name;
+  if (k === "onlineArt") {
+    data.onlineArt = e.target.checked;
+    return save();
+  }
   if (
     !dlg.open &&
     page === "characters" &&
@@ -938,7 +1217,7 @@ function eventRow(v) {
     day: "numeric",
   });
   return btn(
-    "event:" + v.i,
+    "details:" + v.i,
     icon(v.kind === "Banners" ? Gem : CalendarDays) +
       "<span><b>" +
       esc(v.name) +
@@ -989,28 +1268,27 @@ function calendar() {
     )
   );
 }
+function areaRow(v, i) {
+  return btn(
+    "place:" + i,
+    icon(MapPinned) +
+      "<span><b>" +
+      esc(v.name) +
+      "</b>" +
+      meter(v.percent, 100) +
+      "</span><em>" +
+      v.percent +
+      "%</em>" +
+      icon(Pencil),
+    "line",
+  );
+}
 function exploration() {
   return (
     top("Exploration") +
     head("Areas", btn("place", icon(Plus) + " Add area", "text")) +
     (data.places.length
-      ? data.places
-          .map((v, i) =>
-            btn(
-              "place:" + i,
-              icon(MapPinned) +
-                "<span><b>" +
-                esc(v.name) +
-                "</b>" +
-                meter(v.percent, 100) +
-                "</span><em>" +
-                v.percent +
-                "%</em>" +
-                icon(Pencil),
-              "line",
-            ),
-          )
-          .join("")
+      ? data.places.map(areaRow).join("")
       : empty(
           "Add an area and the exploration percentage shown in your game.",
         )) +
@@ -1135,6 +1413,7 @@ function demo() {
   ];
 }
 async function start() {
+  history.replaceState({ tab }, "");
   if (preview) {
     try {
       const saved = sessionStorage.getItem(key);
@@ -1153,21 +1432,57 @@ async function start() {
       today = day();
       render();
     }
+    if (
+      !dlg.open &&
+      (page === "calendar" || (!page && tab === 0)) &&
+      [...document.querySelectorAll("main [data-end]")].some(
+        (el) => el.textContent !== "Ended" && +el.dataset.end <= Date.now(),
+      )
+    )
+      render();
     document
       .querySelectorAll("[data-end]")
       .forEach((el) => (el.textContent = remaining(+el.dataset.end)));
   }, 15000);
 }
-const loading = setTimeout(() => {
-  if (!$("main").children.length) {
-    $("main").innerHTML =
-      '<div class="loading"><h1>Nightplume</h1><canvas role="status" aria-label="Loading saved entries"></canvas><p>Unofficial NTE companion</p></div>';
-    drawMeter($("canvas"), 1);
-  }
-}, 150);
+
+// Let data load alongside the launch animation. A tap skips the intro,
+// and reduced motion skips it entirely on a fast start.
+const intro = document.createElement("div");
+intro.className = "loading";
+intro.innerHTML =
+  '<h1>Nightplume</h1><canvas role="status" aria-label="Loading saved entries"></canvas><p>Unofficial NTE companion</p>';
+const animateIntro = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let ready = false;
+function dismiss() {
+  if (ready) intro.remove();
+}
+function showIntro() {
+  document.body.append(intro);
+  fillMeter(intro.querySelector("canvas"), 0, 1, 640);
+}
+const loading = animateIntro ? showIntro() : setTimeout(showIntro, 200);
+intro.addEventListener("click", dismiss);
+document.addEventListener("keydown", dismiss, { once: true });
+const began = performance.now();
 start()
-  .finally(() => clearTimeout(loading))
+  .then(() => {
+    ready = true;
+    clearTimeout(loading);
+    if (!animateIntro) return dismiss();
+    setTimeout(
+      () => {
+        if (!intro.isConnected) return;
+        intro.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 155,
+        }).onfinish = dismiss;
+      },
+      Math.max(0, 665 - (performance.now() - began)),
+    );
+  })
   .catch(() => {
+    clearTimeout(loading);
+    intro.remove();
     $("main").textContent =
       "Cannot read saved data. Restart Nightplume to try again.";
   });

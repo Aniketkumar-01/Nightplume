@@ -63,3 +63,22 @@ test("scores are separate by phase and ties favor speed", () => {
   assert.equal(best(rows, "Current")[0].seconds, 80);
   assert.equal(best(rows, "Previous").length, 1);
 });
+import { portrait } from "./artwork.js";
+test("filters combine rank, type and collection", () => {
+  const result = roster(
+    { Blackbird: 80, Haniel: 77, Mint: 30 },
+    { scope: "Mine", rank: "A", type: "Psyche" },
+  );
+  assert.deepEqual(
+    result.map((c) => c.name),
+    ["Haniel"],
+  );
+});
+test("only mapped catalog entries have publisher portraits", () => {
+  const links = catalog.map((c) => portrait(c.name)).filter(Boolean);
+  assert.equal(new Set(links).size, 22);
+  assert.ok(
+    links.every((url) => new URL(url).hostname === "nte.perfectworld.com"),
+  );
+  assert.equal(portrait("Unknown"), "");
+});

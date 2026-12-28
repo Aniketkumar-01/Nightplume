@@ -1,12 +1,11 @@
-export function drawMeter(canvas, progress) {
+let points;
+export function drawMeter(canvas, progress, t = 1.4, flash = 0) {
   const output = canvas;
   canvas = document.createElement("canvas");
   canvas.width = 1360;
   canvas.height = 390;
   const g = canvas.getContext("2d"),
     tau = Math.PI * 2,
-    t = 1.4,
-    flash = 0,
     clamp = (x) => Math.min(1, Math.max(0, x));
   g.lineCap = "round";
   g.lineJoin = "round";
@@ -124,14 +123,20 @@ export function drawMeter(canvas, progress) {
     star(g, 202, 44, 3, "#fff5cd");
     g.restore();
   }
-  const trace = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  trace.setAttribute("d", wire);
-  const points = [];
-  for (let i = 0; i < trace.getTotalLength(); i += 0.5) {
-    const p = trace.getPointAtLength(i);
-    points[Math.round(p.x)] = p.y;
+  if (!points) {
+    const trace = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "path",
+    );
+    trace.setAttribute("d", wire);
+    points = [];
+    const length = trace.getTotalLength();
+    for (let i = 0; i < length; i += 0.5) {
+      const p = trace.getPointAtLength(i);
+      points[Math.round(p.x)] = p.y;
+    }
+    for (let j = 0; j <= 1352; j++) points[j] ??= points[j - 1] || 238;
   }
-  for (let j = 0; j <= 1352; j++) points[j] ??= points[j - 1] || 238;
   g.save();
   g.translate(3, 0);
   g.scale(0.99, 1);
@@ -189,4 +194,34 @@ export function drawMeter(canvas, progress) {
   out.imageSmoothingEnabled = true;
   out.imageSmoothingQuality = "high";
   out.drawImage(canvas, 0, 0, output.width, output.height);
+}
+
+// Only animate while a real update is happening. Detached canvases stop
+// on the next frame, including when a user taps multiple tasks quickly.
+const running = new WeakMap();
+export function fillMeter(canvas, from, to, duration = 390) {
+  const last = running.get(canvas);
+  if (last) {
+    cancelAnimationFrame(last.frame);
+    from = last.value;
+    running.delete(canvas);
+  }
+  if (from === to || matchMedia("(prefers-reduced-motion: reduce)").matches)
+    return drawMeter(canvas, to);
+  const start = performance.now();
+  function frame(now) {
+    if (!canvas.isConnected) return;
+    const p = Math.min(1, Math.max(0, (now - start) / duration));
+    const value = from + (to - from) * (1 - (1 - p) ** 3);
+    drawMeter(
+      canvas,
+      value,
+      1.4 + p,
+      to === 1 ? Math.sin(Math.PI * p) * 0.6 : 0,
+    );
+    if (p < 1)
+      running.set(canvas, { frame: requestAnimationFrame(frame), value });
+    else running.delete(canvas);
+  }
+  frame(start);
 }

@@ -3,35 +3,36 @@ import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME_PATH'),args=['--no-sandbox'])
+ def click(name):p.get_by_role('button',name=name,exact=True).first.click()
+ def open1(name):p.locator('.tools').get_by_text(name,exact=True).click()
+ def home():p.locator('nav [aria-label=Home]').click()
+ def fill(k,v):p.fill('[name='+k+']',str(v))
+ def check():p.wait_for_timeout(210);assert p.evaluate('document.body.scrollWidth<=innerWidth')
+ def save():p.locator('dialog .primary').click();p.locator('dialog').wait_for(state='hidden')
+ def quick(act):click('Add');p.locator('.quickMenu').get_by_text(act,exact=True).click()
  for demo in [True,False]:
   p=b.new_page(viewport={'width':390,'height':844},device_scale_factor=1)
   errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   p.set_default_timeout(2800)
+  p.route('https://nte.perfectworld.com/**',lambda route:route.abort())
   if not demo:
    def serve(route):
     path=route.request.url.split('https://nightplume.test/')[1] or 'index.html'
     route.fulfill(path=Path('dist')/path)
    p.route('https://nightplume.test/**',serve)
   p.goto(Path('.preview/Nightplume-Dashboard.html').absolute().as_uri() if demo else 'https://nightplume.test/')
-  def click(name):p.get_by_role('button',name=name,exact=True).first.click()
-  def open1(name):p.locator('.tools').get_by_text(name,exact=True).click()
-  def home():p.locator('nav [aria-label=Home]').click()
-  def fill(k,v):p.fill('[name='+k+']',str(v))
-  def check():assert p.evaluate('document.body.scrollWidth<=innerWidth')
-  def save():p.locator('dialog .primary').click();p.locator('dialog').wait_for(state='hidden')
-  def quick(act):click('Add');p.locator('.quickMenu').get_by_text(act,exact=True).click()
   p.locator('.tools').wait_for()
   assert ('Demo' if demo else 'Local') in p.locator('header').inner_text()
   for w in ([320,360,390,430,768] if not demo else [390]):
    p.set_viewport_size({'width':w,'height':800})
    for t in ['Pulls','Builds','Profile','Home']:
     p.locator('nav [aria-label='+t+']').click();check()
-   for t in ['Characters','Calendar','Exploration','Records']:
+   for t in ['Characters','Calendar','Exploration','Records','Guides']:
     open1(t);check();click('Back');p.locator('.tools').wait_for()
   print('responsive passed',demo,flush=True)
   p.set_viewport_size({'width':390,'height':844})
   open1('Characters');assert p.locator('.grid button').count()==27
-  p.select_option('[name=type]','Psyche');assert p.locator('.grid button').count()==5
+  click('Filters');p.select_option('[name=type]','Psyche');save();assert p.locator('.grid button').count()==5
   fill('search','haniel');p.locator('.grid button').click();fill('level',64);save();click('Mine')
   assert '64' in p.locator('#grid').inner_text()
   p.locator('.grid button').click();click('Add build');fill('arc','Test arc');save();click('Back')
@@ -44,7 +45,7 @@ with sync_playwright() as pw:
   assert 'Test arc' in p.text_content('main')
   quick('Add event');fill('name','Test event');p.select_option('[name=kind]','Banners');save()
   click('Events');assert 'Test event' not in p.text_content('main')
-  click('Banners');p.get_by_text('Test event',exact=True).click();fill('name','Revised banner');save()
+  click('Banners');p.get_by_text('Test event',exact=True).click();click('Edit banner');fill('name','Revised banner');save()
   home();open1('Exploration');click('Add area');fill('name','Test area');fill('percent',101)
   assert not p.locator('dialog form').evaluate('(e)=>e.checkValidity()')
   fill('percent',67);save()
@@ -61,3 +62,64 @@ with sync_playwright() as pw:
   assert not errors,errors
   print('all UI and saved data tests passed',demo,flush=True)
   p.close()
+ # Navigation and sheets in an offline, reduced-motion phone viewport.
+ p=b.new_page(viewport={'width':360,'height':610},reduced_motion="reduce")
+ p.set_default_timeout(4000)
+ errors=[]
+ p.on('pageerror',lambda e:errors.append(str(e)))
+ p.route("https://nte.perfectworld.com/**", lambda route: route.abort())
+ p.goto(Path('.preview/Nightplume-Dashboard.html').absolute().as_uri())
+ p.locator('.daily').wait_for()
+ assert not p.locator('.loading').count()
+ p.evaluate('window.scrollTo(0,310)')
+ y=p.evaluate('scrollY')
+ p.locator('.panel [data-a="open:calendar"]').click()
+ click("Banners")
+ p.locator('.line').first.click()
+ assert p.locator('dialog').get_attribute('aria-label')=='Banner details'
+ click('Edit banner')
+ fill('notes','Rewards <saved> & ready')
+ save()
+ assert p.locator('[data-a="category:Banners"]').get_attribute("aria-pressed")=="true"
+ p.locator('.line').first.click()
+ assert 'Rewards <saved> & ready' in p.locator('dialog').inner_text()
+ click("Done")
+ click('Back')
+ p.locator('.daily').wait_for()
+ assert p.evaluate('scrollY')==y
+ click('Profile')
+ click('Edit profile')
+ fill('nickname','Raven')
+ p.select_option('[name=favorite]','Mint')
+ save()
+ p.locator('[name=onlineArt]').uncheck()
+ home()
+ assert p.evaluate('scrollY')==y
+ click('Progress')
+ assert p.locator('.summary').is_visible()
+ click('Today')
+ assert p.evaluate('scrollY')==y
+ home()
+ open1('Characters')
+ click('Filters')
+ p.select_option('[name=rank]','A')
+ p.select_option('[name=type]','Psyche')
+ save()
+ assert p.locator('.grid button').count()==2
+ assert p.locator('img').count()==0
+ p.go_back()
+ p.locator('.daily').wait_for()
+ open1('Characters')
+ assert p.locator('.grid button').count()==2
+ p.locator('.filter').click()
+ click('Reset')
+ save()
+ assert p.locator('.grid button').count()==27
+ click('Profile')
+ p.locator('.profileBanner').wait_for()
+ p.reload()
+ click('Profile')
+ assert 'Raven' in p.locator('.profileBanner').text_content()
+ assert not p.locator('[name=onlineArt]').is_checked()
+ assert not errors, errors
+ print('Back, tab memory, filters, sheet, profile, reduced motion and offline tests passed')

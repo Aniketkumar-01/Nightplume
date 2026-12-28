@@ -56,13 +56,14 @@ export const catalog = Object.entries(types).flatMap(([type, names]) =>
 );
 export function roster(
   levels,
-  { search = "", type = "", order = "High", scope = "All" } = {},
+  { search = "", type = "", rank = "", order = "High", scope = "All" } = {},
 ) {
   const level = (c) => levels[c.name] || 0;
   return catalog
     .filter(
       (c) =>
         (!type || type === c.type) &&
+        (!rank || rank === c.rank) &&
         (scope === "All" || level(c)) &&
         c.name.toLowerCase().includes(search.trim().toLowerCase()),
     )

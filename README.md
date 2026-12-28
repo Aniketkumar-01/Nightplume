@@ -6,19 +6,19 @@ An unofficial, offline-first companion for global Neverness to Everness players.
 
 ## Downloads
 
-[Get Nightplume v0.1.0 on GitHub Releases](https://github.com/Aniketkumar-01/Nightplume/releases/tag/v0.1.0) · [All releases](https://github.com/Aniketkumar-01/Nightplume/releases)
+[Get Nightplume v0.2.0 on GitHub Releases](https://github.com/Aniketkumar-01/Nightplume/releases/tag/v0.2.0) · [All releases](https://github.com/Aniketkumar-01/Nightplume/releases)
 
 Choose the **APK** on Android or the **HTML preview** to try sample data in a browser. The APK is a debug build. Save a copy of your records before switching builds, since a different signing key may require uninstalling the app. The iOS simulator requires a Mac and Xcode.
 
 ## Using the app
 
-- Home shows your tracked characters, total logged pulls and saved builds. Tap the character count for your collection. The Characters shortcut opens the full catalog.
-- Search 27 entries by name, filter by Esper type and sort by level or name. Save a level to add an entry to Mine. Open a character to create a build or edit the first matching note. Save level changes before opening the separate build editor.
-- Calendar stores events and banners by local end time. Expired entries stay at the bottom of Calendar. The home page highlights two upcoming deadlines. Changes to a player region do not adjust deadlines or daily resets.
+- Use the five illustrated shortcuts on Home to open Characters, Calendar, Exploration, Records and Guides. Today shows your daily tasks, upcoming deadlines, pull counters and tracked characters. Events shows upcoming deadlines. Progress shows your totals, roster, exploration and best run. Back returns to your previous position.
+- Search 27 entries by name, filter by rank or Esper type and sort by level or name. Save a level to add an entry to Mine. Open a character to create a build or edit the first matching note. Save level changes before opening the separate build editor.
+- Calendar stores events and banners by local end time. Expired entries stay at the bottom of Calendar. Today highlights the next two deadlines. Tap one to see the end time and any notes you added. Changes to a player region do not adjust deadlines or daily resets.
 - Exploration stores the area names and percentages you enter. Records compares scores and clear times within Current and Previous. Starting a new phase replaces Previous after confirmation.
 - The daily checklist resets at device midnight. The centered plus button opens task, pull, build and event forms.
 - Pull counters show attempts since the latest S-rank for each pool. Quick additions count misses. If a ten-pull gave an S-rank on pull seven, log seven with the switch on and then three with it off. Targets are personal reminders.
-- Profile saves an optional UID and region. External resource links need internet access. Account sync, live event feeds, reward claims and automatic battle imports are unavailable.
+- Profile saves a display name, favorite character, optional UID and region. The Online artwork switch is on by default. It loads images from NTE’s website, which receives ordinary image requests. No saved player fields are sent. Turn it off for local artwork only. External resource links need internet access. Account sync, live event feeds, reward claims and automatic battle imports are unavailable.
 
 ## Data and builds
 
