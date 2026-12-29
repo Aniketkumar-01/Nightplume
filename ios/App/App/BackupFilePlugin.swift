@@ -11,7 +11,9 @@ final class NightplumeViewController: CAPBridgeViewController {
 final class BackupFilePlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     let identifier = "BackupFilePlugin"
     let jsName = "BackupFile"
-    let pluginMethods = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)
+    ]
 
     private var pending: CAPPluginCall?
     private var staging: URL?
