@@ -26,11 +26,22 @@ The HTML preview uses sample entries. The iOS simulator requires a Mac and Xcode
 - The daily checklist resets at device midnight. The centered plus button opens tasks, the pull planner, builds and events.
 - Pulls shows free limited pulls for this patch and the next. The next-patch plan is editable until a matching notice is available. Tap a reward to record how much you collected or skip the rest. The balance includes upcoming rewards and may include missed days. The calculator counts 160 Annulith per pull plus one pull per Solid Dice. Filter by Official only or No estimates to exclude speculative amounts.
 - The public [calendar feed](https://raw.githubusercontent.com/Aniketkumar-01/Nightplume/game-data/data/feed.json) is refreshed on a six-hour schedule. The app requests it at launch and hourly when open. A manual Refresh is available. Requests to GitHub contain no saved player information. Offline use falls back to the cached or bundled snapshot.
-- Profile saves a display name, favorite character, optional UID and region. The Online artwork switch is on by default. It loads images from NTE’s website, which receives ordinary image requests. No saved player fields are sent. Turn it off for local artwork only. External resource links need internet access. Account sync, reward claims and automatic battle imports are unavailable.
+- Nightplume opens directly to Home with the last profile saved on this device, even offline. No sign-in is required. Enter a display name, favorite character, optional UID and server once in Profile. If saving fails, the previous profile stays active and you can retry without retyping your changes.
+- The Online artwork switch is on by default. It loads images from NTE’s website, which receives ordinary image requests. No saved player fields are sent. Turn it off for local artwork only. External resource links need internet access. Account sync, reward claims and automatic battle imports are unavailable.
+
+## Back up or move your data
+
+1. Open **Profile → Backups → Export data**. Your name, server, settings, daily tasks, character levels, builds, personal calendar, reward progress, patch plans, exploration and records are included. Choose whether to add your UID and private build and event notes. Both switches start off.
+2. Tap **Save backup**. Pick a folder outside the app such as Downloads. Check that the dated Nightplume JSON file is there before you uninstall. Anyone with the file can read it. Keep it private.
+3. On the new installation, choose **Profile → Backups → Import data**. Pick the file, check the profile, date, counts and optional fields, then tap **Replace my data**. This replaces the full local profile. Any omitted UID or notes will be blank.
+
+**Undo import** restores the profile from immediately before the last import, losing any subsequent changes. That one recovery copy stays on this device until you undo, delete the copy, import another backup or clear the app. It is never included in an export.
+
+The same backup works on Android and iOS without a Nightplume login or server. Files must be valid Nightplume JSON backups of at most 2 MiB. The public calendar feed is refreshed separately. Older previews without Export data cannot transfer their records automatically. Keep the old installation while copying any entries you need.
 
 ## Data and builds
 
-The installed app starts with three suggested tasks and no sample player history. It stores entries with Capacitor Preferences. There is no in-app recovery after clearing data. The demo uses sample entries in session storage and is independent of the installed app. Android releases use app.hethereau.nightplume.global. Local debug builds use a separate .dev suffix. The Java namespace and iOS identity remain unchanged.
+The installed app starts with three suggested tasks and no sample player history. It stores entries with Capacitor Preferences. Clearing data removes the undo copy and leaves exported files alone. The HTML demo uses sample entries in session storage and hides the backup controls. Android releases use app.hethereau.nightplume.global. Local debug builds use a separate .dev suffix. The Java namespace and iOS identity remain unchanged.
 
 Use Node 22 or 24. At the repository root run
 
@@ -62,6 +73,10 @@ The build job never receives the release key. A separate job signs the release, 
 ## Browser checks
 
 For local development run npm run dev. To build the sample HTML after npm ci, run python preview.py with Python 3.10 or newer. Open .preview/Nightplume-Dashboard.html in a browser. After both npm run build and python preview.py, install Python Playwright and its Chromium browser and run python tests/dashboard.py. Set CHROME_PATH to use an existing Chromium binary.
+
+Run `python tests/profile.py` after `npm run build` to check the production build across browser restarts with external traffic blocked. It uses the Capacitor Preferences web adapter in a temporary browser profile and covers a failed save, retry and explicit local deletion.
+
+Run `python tests/backup.py` after the same build to test offline export, import into a fresh profile, validation, replacement, storage failure and undo after restart. For native testing, save and cancel with the Android and iOS file pickers, then open a backup from each platform on the other. Confirm that the original data survives canceling and that a successful import can be undone after relaunch.
 
 ## Project notes
 

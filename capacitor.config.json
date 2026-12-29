@@ -2,6 +2,7 @@
   "appId": "app.hethereau.nightplume",
   "appName": "Nightplume",
   "webDir": "dist",
+  "loggingBehavior": "none",
   "android": { "adjustMarginsForEdgeToEdge": "force" },
   "backgroundColor": "#0c1019"
 }

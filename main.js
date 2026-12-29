@@ -8,6 +8,9 @@ import {
   projection,
 } from "./rewards.js";
 import "./rewards.css";
+import { BackupError, makeBackup, readBackupFile } from "./backup.js";
+import { saveBackupFile } from "./backup-file.js";
+import { FileDown, FileUp } from "lucide";
 import { Clipboard } from "@capacitor/clipboard";
 import { Preferences } from "@capacitor/preferences";
 import {
@@ -76,6 +79,8 @@ let page = "",
   phase = "Current",
   filters = { scope: "All", order: "High", type: "", search: "" };
 let queue = Promise.resolve();
+let beforeImport = null;
+let backupMessage = "";
 const $ = (s) => document.querySelector(s);
 const key = "nightplume-v1";
 let data = initial(),
@@ -119,17 +124,26 @@ const meter = (n, max) =>
 const empty = (t) => `<p>${t}</p>`;
 const dlg = $("dialog");
 
-function save(refresh = true) {
-  const value = JSON.stringify(data);
+async function writeLocal(snapshot, previous = beforeImport) {
+  const value = JSON.stringify(previous ? { ...snapshot, beforeImport: previous } : snapshot);
   if (preview) {
-    try {
-      sessionStorage.setItem(key, value);
-    } catch {}
-  } else
-    queue = queue
-      .then(() => Preferences.set({ key, value }))
-      .catch(() => alert("Save failed. Check your device storage."));
+    sessionStorage.setItem(key, value);
+    return;
+  }
+  // Serialize snapshots. A failed write must not block the next retry.
+  const pending = queue.then(() => Preferences.set({ key, value }));
+  queue = pending.catch(() => {});
+  return pending;
+}
+function save(refresh = true) {
+  writeLocal(data).catch(() => alert("Save failed. Check your device storage."));
   if (refresh) render();
+}
+
+async function saveProfile(values) {
+  const next = { ...data, ...values };
+  await writeLocal(next);
+  data = next;
 }
 
 // The art is optional. Reserve space before loading and keep the local
@@ -900,6 +914,115 @@ function resources() {
     link("https://www.ntebuild.com/pull-count", "NTE Build · Pull rewards")
   );
 }
+function resetViews() {
+  filters = { search: "", scope: "All", order: "High", type: "" };
+  phase = "Current";
+  category = "All";
+  homeSection = "Today";
+  scope = "All sources";
+  patchTab = "This patch";
+  positions.clear();
+}
+
+function backupTools() {
+  if (preview) return "";
+  return (
+    head("Backups") +
+    '<div class="backupButtons">' +
+    btn("exportData", icon(FileDown) + "Export data") +
+    btn("importData", icon(FileUp) + "Import data") +
+    '</div><input type="file" id="backupInput" accept=".json,application/json" hidden>' +
+    '<p id="backupStatus" role="status">' + esc(backupMessage) + "</p>" +
+    (beforeImport
+      ? '<div class="recovery">' + empty("Your previous data is still on this device.") +
+        btn("undoImport", "Undo import", "text") +
+        btn("discardRecovery", "Delete previous copy", "text") + "</div>"
+      : empty("Keep a file outside Nightplume before reinstalling or switching phones."))
+  );
+}
+
+function backupSummary(v) {
+  const counts = [
+    ["Tasks", v.tasks.length],
+    ["Builds", v.plans.length],
+    ["Characters", Object.keys(v.levels).length],
+    ["Events", v.calendar.length],
+    ["Rewards", Object.keys(v.collected || {}).length],
+    ["Patch plans", Object.keys(v.plansByPatch || {}).length],
+    ["Areas", v.places.length],
+    ["Runs", v.battles.length],
+  ];
+  const pulls = v.pools.reduce((n, pool) => n + pool.events.length, 0);
+  if (pulls) counts.push(["Pull logs", pulls]);
+  return '<dl class="backupSummary">' + counts.map(([label, n]) =>
+    "<div><dt>" + label + "</dt><dd>" + n + "</dd></div>").join("") + "</dl>";
+}
+
+function exportData() {
+  return modal(
+    "Export data",
+    empty("Save your profile, settings and progress in a JSON file.") +
+      backupSummary(data) +
+      '<label class="row">Include player UID<input name="uid" type="checkbox"></label>' +
+      '<label class="row">Include build and event notes<input name="notes" type="checkbox"></label>' +
+      empty("Anyone with the file can read it. Choose a private folder outside the app."),
+    async (values) => {
+      const file = makeBackup(data, { uid: !!values.uid, notes: !!values.notes });
+      backupMessage = await saveBackupFile(file);
+    },
+    "Save backup",
+  );
+}
+
+// Commit the replacement and a single recovery snapshot together. There is
+// never a point where a parsed file has overwritten only part of the profile.
+async function replaceData(next, previous, message) {
+  await writeLocal(next, previous);
+  data = next;
+  beforeImport = previous;
+  resetViews();
+  backupMessage = message;
+}
+
+function previewImport(file) {
+  const stamp = new Date(file.exportedAt).toLocaleString();
+  const who = file.data.nickname || "Local profile";
+  const optional = [
+    file.includes.uid ? "UID included" : "UID omitted",
+    file.includes.notes ? "Notes included" : "Notes omitted",
+  ].join(" · ");
+  return modal(
+    "Import data?",
+    '<div class="backupIdentity"><strong>' + esc(who) + " · " + esc(file.data.region) +
+      "</strong>" + empty(esc(stamp)) + "</div>" +
+      backupSummary(file.data) + empty(optional) +
+      empty("This replaces your profile and progress. Omitted fields will be cleared. You can undo this from Profile.") +
+      (beforeImport ? empty("This also replaces the previous undo copy.") : ""),
+    () => replaceData(file.data, data, "Backup imported. Your profile is ready."),
+    "Replace my data",
+  );
+}
+
+document.addEventListener("change", async (event) => {
+  const input = event.target;
+  if (preview || input.id !== "backupInput") return;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  const status = $("#backupStatus");
+  status.textContent = "Checking backup…";
+  try {
+    const backup = await readBackupFile(file);
+    if (!input.isConnected || dlg.open) return;
+    status.textContent = backupMessage = "";
+    previewImport(backup);
+  } catch (error) {
+    if (!input.isConnected) return;
+    status.textContent = backupMessage = error instanceof BackupError
+      ? error.message : "Couldn’t read the backup. Your data is unchanged.";
+  }
+});
+
 function profile() {
   return (
     `<div class="profileBanner">
@@ -911,12 +1034,13 @@ function profile() {
     head("Player ID", btn("edit", data.uid ? "Edit" : "Add UID", "text")) +
     (data.uid
       ? "<small>" +
-        data.region +
+        esc(data.region) +
         '</small><div class="row">' +
         esc(data.uid) +
         btn("copy", icon(Copy), "quiet", "Copy UID") +
         "</div>"
       : empty("Save a UID and region for quick access.")) +
+    backupTools() +
     head("Find a player") +
     empty(
       "Copy your UID and paste it on Neverless to see public builds, vehicles and property. In-app sync is unavailable.",
@@ -936,10 +1060,10 @@ function profile() {
     empty(
       preview
         ? "Sample data stays in this tab. Use a sample UID."
-        : "Entries are saved on this device. No NTE account is connected.",
+        : "Your profile opens automatically on this device, even offline. No sign-in needed.",
     ) +
     empty(
-      "Nightplume checks its public Global calendar on GitHub. Your progress and UID stay on this device.",
+      "Nightplume checks its public Global calendar on GitHub without sending your progress or UID.",
     ) +
     link("https://ntemeta.com/characters/", "Character data · NTE Meta") +
     btn("reset", preview ? "Reset demo" : "Clear local data", "danger")
@@ -1011,8 +1135,10 @@ function modal(title, body, fn, submit = "Save", extra = "") {
     "</button>" +
     extra +
     "</form>";
-  dlg.querySelector("form").onsubmit = (e) => {
+  const form = dlg.querySelector("form");
+  form.onsubmit = async (e) => {
     e.preventDefault();
+    if (form.hasAttribute("aria-busy")) return;
     const values = Object.fromEntries(new FormData(e.target));
     for (const k in values) values[k] = values[k].trim();
     if ("name" in values && !values.name) {
@@ -1022,7 +1148,31 @@ function modal(title, body, fn, submit = "Save", extra = "") {
       el.oninput = () => el.setCustomValidity("");
       return;
     }
-    fn(values);
+    const result = fn(values);
+    // Async editors commit their own snapshot before showing the new values.
+    if (result instanceof Promise) {
+      form.setAttribute("aria-busy", "true");
+      for (const control of form.elements) control.disabled = true;
+      try {
+        await result;
+      } catch (reason) {
+        let error = form.querySelector('[role="alert"]');
+        if (!error) {
+          error = document.createElement("p");
+          error.setAttribute("role", "alert");
+          form.querySelector(".primary").before(error);
+        }
+        error.textContent = reason instanceof BackupError
+          ? reason.message
+          : "Couldn’t save on this device. Check your storage and try again.";
+        return;
+      } finally {
+        form.removeAttribute("aria-busy");
+        for (const control of form.elements) control.disabled = false;
+      }
+      if (form.isConnected) dlg.close();
+      return render();
+    }
     if (quick) {
       if (title === "Daily task") {
         homeSection = "Today";
@@ -1075,8 +1225,11 @@ function go(n) {
   displayRoute(Math.sign(n - oldTab) * 12, same ? 0 : positions.get(rootKey()));
 }
 let pendingTab = null;
+dlg.addEventListener("cancel", (e) => {
+  if (dlg.querySelector("form[aria-busy]")) e.preventDefault();
+});
 dlg.addEventListener("click", (e) => {
-  if (e.target !== dlg) return;
+  if (e.target !== dlg || dlg.querySelector("form[aria-busy]")) return;
   const r = dlg.getBoundingClientRect();
   if (
     e.clientY < r.top ||
@@ -1500,6 +1653,29 @@ document.addEventListener("click", async (e) => {
         () => data.plans.splice(i, 1),
         "Delete",
       );
+    case "exportData":
+      if (!preview) exportData();
+      return;
+    case "importData":
+      if (!preview) $("#backupInput").click();
+      return;
+    case "undoImport":
+      if (!beforeImport) return;
+      return modal(
+        "Undo import?",
+        backupSummary(beforeImport) +
+          empty("Restore the data from before your last import? Changes since then will be lost."),
+        () => replaceData(beforeImport, null, "Your previous data was restored."),
+        "Restore previous data",
+      );
+    case "discardRecovery":
+      if (!beforeImport) return;
+      return modal(
+        "Delete previous copy?",
+        empty("Keep your current data and remove the undo copy from this device. Backup files you saved separately will stay untouched."),
+        () => replaceData(data, null, "Previous copy deleted."),
+        "Delete previous copy",
+      );
     case "edit":
       return modal(
         "Edit profile",
@@ -1528,7 +1704,7 @@ document.addEventListener("click", async (e) => {
             )
             .join("") +
           "</select></label>",
-        (v) => Object.assign(data, v),
+        saveProfile,
       );
     case "copy":
       try {
@@ -1545,19 +1721,14 @@ document.addEventListener("click", async (e) => {
         empty(
           preview
             ? "Restore the original sample entries in this browser tab?"
-            : "This permanently deletes your profile, tasks, reward progress, plans, builds, roster, events, exploration and battle records on this device.",
+            : "This deletes your profile, progress, builds and any undo copy on this device. Files you exported are kept.",
         ),
         () => {
           const onlineArt = data.onlineArt;
+          if (!preview) return replaceData({ ...initial(), onlineArt }, null, "Local data cleared.");
           data = initial();
           data.onlineArt = onlineArt;
-          filters = { search: "", scope: "All", order: "High", type: "" };
-          phase = "Current";
-          category = "All";
-          homeSection = "Today";
-          scope = "All sources";
-          patchTab = "This patch";
-          positions.clear();
+          resetViews();
           if (preview) demo();
         },
         "Erase",
@@ -2010,7 +2181,11 @@ async function start() {
     }
   } else {
     const { value } = await Preferences.get({ key });
-    if (value) data = { ...initial(), ...JSON.parse(value) };
+    if (value) {
+      const { beforeImport: previous, ...current } = JSON.parse(value);
+      beforeImport = previous || null;
+      data = { ...initial(), ...current };
+    }
   }
   try {
     const cached = JSON.parse(localStorage.getItem(feedKey));

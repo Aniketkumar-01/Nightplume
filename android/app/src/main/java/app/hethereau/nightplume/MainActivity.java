@@ -7,6 +7,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(BackupFilePlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -15,7 +16,7 @@ public class MainActivity extends BridgeActivity {
                 // Close one UI layer per gesture and defer root Back to Android.
                 bridge.getWebView().evaluateJavascript(
                     "(() => { const d = document.querySelector('dialog[open]');" +
-                    " if (d) { d.close(); return true; }" +
+                    " if (d) { if (!d.querySelector(\"form[aria-busy]\")) d.close(); return true; }" +
                     " if (history.state?.page) { history.back(); return true; }" +
                     " return false; })()",
                     handled -> {
