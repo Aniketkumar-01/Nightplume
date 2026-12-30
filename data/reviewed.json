@@ -9,13 +9,98 @@
       "stamina-recharge": "Spend double City Stamina on Hethereau Hobbies for double rewards. Times use your game server clock."
     },
     "rows": [
-      {"id":"zeros-companion","a":600},
-      {"id":"dvorak-super-cup","name":"Dvořák Super Cup","start":"2027-01-13T03:00Z","end":"2027-02-02T22:00Z","a":400,"note":"Bike racing event. Schedule and rewards are provisional."},
-      {"id":"teatime-treasure-hunt","name":"Teatime Treasure Hunt","start":"2027-01-20T21:00Z","end":"2027-02-02T22:00Z","a":400,"note":"Look for hidden treasure. The Solid Dice amount is unknown and excluded."},
-      {"id":"daily","name":"Daily missions","a":2520,"kind":"routine","note":"Assumes 42 days at 60 Annulith. Enter the total you collected so far."},
-      {"id":"rails","name":"Beyond the Rails","a":2400,"kind":"routine","note":"Assumes three full rotations. This is the least certain part of the estimate."},
-      {"id":"story","name":"Quests, trials and achievements","a":1340,"kind":"routine","note":"Estimated combined story, character trial and achievement rewards."},
-      {"id":"shops","name":"Exchange shops","d":15,"kind":"routine","note":"Assumes you can afford the available shop exchanges."}
-    ]
+      {
+        "id": "zeros-companion",
+        "a": 600
+      },
+      {
+        "id": "dvorak-super-cup",
+        "name": "Dvořák Super Cup",
+        "start": "2027-01-13T03:00Z",
+        "end": "2027-02-02T22:00Z",
+        "a": 400,
+        "note": "Bike racing event. Schedule and rewards are provisional."
+      },
+      {
+        "id": "teatime-treasure-hunt",
+        "name": "Teatime Treasure Hunt",
+        "start": "2027-01-20T21:00Z",
+        "end": "2027-02-02T22:00Z",
+        "a": 400,
+        "note": "Look for hidden treasure. The Solid Dice amount is unknown and excluded."
+      },
+      {
+        "id": "daily",
+        "name": "Daily missions",
+        "a": 2520,
+        "kind": "routine",
+        "note": "Assumes 42 days at 60 Annulith. Enter the total you collected so far."
+      },
+      {
+        "id": "rails",
+        "name": "Beyond the Rails",
+        "a": 2400,
+        "kind": "routine",
+        "note": "Assumes three full rotations. This is the least certain part of the estimate."
+      },
+      {
+        "id": "story",
+        "name": "Quests, trials and achievements",
+        "a": 1340,
+        "kind": "routine",
+        "note": "Estimated combined story, character trial and achievement rewards."
+      },
+      {
+        "id": "shops",
+        "name": "Exchange shops",
+        "d": 15,
+        "kind": "routine",
+        "note": "Assumes you can afford the available shop exchanges."
+      }
+    ],
+    "reviewed": "2026-12-30",
+    "region": "Global",
+    "banners": [
+      {
+        "id": "banner-nitsa",
+        "character": "Nitsa",
+        "name": "Theory of Fluidity",
+        "start": "2026-12-23T03:00Z",
+        "end": "2027-01-12T22:00Z",
+        "unlock": "Reach Eibon Antique Shop in the Prologue.",
+        "note": "Use Solid Dice on the limited board. Check your in-game timer before spending."
+      },
+      {
+        "id": "banner-iroi",
+        "character": "Iroi",
+        "name": "The Lifeline",
+        "start": "2026-12-23T03:00Z",
+        "end": "2027-01-12T22:00Z",
+        "unlock": "Reach Eibon Antique Shop in the Prologue.",
+        "note": "Use Solid Dice on the limited board. Check your in-game timer before spending."
+      }
+    ],
+    "codes": [
+      {
+        "code": "WINTERGIFTNTE",
+        "end": "2027-01-31T16:00Z",
+        "source": "https://steamcommunity.com/app/4508340/announcements/"
+      }
+    ],
+    "details": {
+      "circle-gifts": {
+        "loginDays": 7
+      },
+      "daily": {
+        "repeat": {
+          "a": 60,
+          "d": 0,
+          "days": 42
+        }
+      },
+      "anomaly-rumble": {
+        "unlock": "Win a challenge match for the event title."
+      }
+    }
   }
 }

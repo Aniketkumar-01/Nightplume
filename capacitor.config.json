@@ -4,5 +4,5 @@
   "webDir": "dist",
   "loggingBehavior": "none",
   "android": { "adjustMarginsForEdgeToEdge": "force" },
-  "backgroundColor": "#0c1019"
+  "backgroundColor": "#141321"
 }

@@ -211,6 +211,7 @@ export function fillMeter(canvas, from, to, duration = 390) {
   const start = performance.now();
   function frame(now) {
     if (!canvas.isConnected) return;
+    if (document.hidden) { drawMeter(canvas,to); running.delete(canvas); return; }
     const p = Math.min(1, Math.max(0, (now - start) / duration));
     const value = from + (to - from) * (1 - (1 - p) ** 3);
     drawMeter(

@@ -48,6 +48,7 @@ export const types = {
 export const catalog = Object.entries(types).flatMap(([type, names]) =>
   names.map((name) => ({
     name,
+    id: name.toLowerCase().replaceAll(" ", "-"),
     type,
     rank: ["Mint", "Skia", "Haniel", "Edgar", "Adler", "Aurelia"].includes(name)
       ? "A"

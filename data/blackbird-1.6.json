@@ -1,0 +1,19 @@
+{
+ "patch":"1.6","reviewed":"2026-12-30",
+ "links":{
+ "Kit and skills":"https://pity.gg/neverness-to-everness/characters/blackbird",
+ "Gear and Modules":"https://www.icy-veins.com/neverness-to-everness/blackbird-guide-best-builds",
+ "Team alternatives":"https://www.icy-veins.com/neverness-to-everness/blackbird-teams",
+ "Ability order":"https://www.gamer.org/nte-blackbird-best-build/",
+ "Farming routes":"https://allthings.how/nte-blackbird-materials-full-farming-guide-for-version-1-4/",
+ "Dessert sources":"https://gamewith.net/nte/74728", "Arc costs":"https://pity.gg/neverness-to-everness/arcs/crime-and-punishment"},
+ "Overview":[["Psyche · Damage and support","Switch in with Redirect to fill the Esper Cycle Gauge. Pair her with Chaos or Lakshana teammates to trigger reactions. Use her Ultimate before the team’s burst."],["Upgrade order","Start with Ultimate, then Skill, Basic Attack and Support. Prioritize the buffs if she spends little time on field."]],
+ "Gear":[["Crime and Punishment","Her signature Gas Arc supports reaction damage and critical hits. Use Good Boy’s Grand Adventure as a support alternative if you already own it."],["Cartridges","Use Devil’s Blood: Curse for damage from Nova and Stain. Speedy Hedgehog fits a support rotation that needs more frequent Ultimates."],["Modules","Start with Type III for the CRIT Rate bonus. Check your final rate before adding more. Look for CRIT DMG, ATK and Cycle Intensity for Stain."]],
+ "Teams":[["Quick swap","Blackbird · Zankou · Lacrimosa · Sakiri"],["Rotation","Set up buffs with Sakiri. Swap to Blackbird for Redirect and Ultimate before your damage window. Bring in Zankou and Lacrimosa to trigger reactions."],["Substitutes","Try Iroi for defensive cover in Sakiri’s slot. Daffodill and Linko can replace Lacrimosa and Sakiri together for another reaction pairing."]],
+ "Skills":[["Redirect","Fills the Esper Cycle Gauge on entry."],["Witch form","Use Malice for empowered attacks. Line up your team’s largest hits with the Ultimate buff."]],
+ "Awakenings":[["A1 · Renegade","Trade all Malice for stronger Flames of Deliverance."],["A2 · Wayward Chronicle","Improves damage, Witch defense and healing."],["A3 · Blind Spot","Boosts attacks that spend Malice."],["A4 · Bad Seed","Extends the team buff and adds a damage bonus."],["A5 · Revenant","Reduces resistance to Psyche, Chaos and Lakshana."],["A6 · Mortal Coil","Increases Psyche damage after Ultimate and improves Malice generation."]],
+ "routes":[["Beetle Coin","Currency · Daily activities"],["Blurred Numeral","Field · Cardboard Castle and ReroRero Phone Booth"],["Unsolved Numeral","Field · Cardboard Castle and ReroRero Phone Booth"],["Distorted Numeral","Field · Cardboard Castle and ReroRero Phone Booth"],["Colorful Ticket Stub","Boss · Swallowtail"],["Hesitation of the Waves","Miguel District · Houdinii’s Scheme"],["Suspended Whispers","Miguel District · Houdinii’s Scheme"],["The Second Self","Miguel District · Houdinii’s Scheme"],["Eternal Memory","Weekly · Debt Collector, Miguel District"],["Fons","Currency · Check in-game sources"],["Flavorless Cold Dessert","Bubble Can Factory · Gas Arc"],["Plain Cold Dessert","Bubble Can Factory · Gas Arc"],["Special Cold Dessert","Bubble Can Factory · Gas Arc"]],
+ "character":{"30":[25000,5],"40":[50000,12,0,0,2],"50":[75000,0,6,0,8],"60":[100000,0,12,0,16],"70":[125000,0,0,6,24],"80":[150000,0,0,9,36]},
+ "skill":{"2":[2000,2,0,0,0,2],"3":[5000,3,0,0,0,3],"4":[10000,5,0,0,0,5],"5":[20000,0,2,0,0,0,2],"6":[40000,0,3,0,0,0,3],"7":[60000,0,5,0,0,0,5,0,1],"8":[80000,0,0,3,0,0,0,3,1],"9":[100000,0,0,5,0,0,0,5,2],"10":[120000,0,0,8,0,0,0,8,4]},
+ "arc":{"30":[0,4,0,0,0,0,0,0,0,20000,4],"40":[0,10,0,0,0,0,0,0,0,40000,10],"50":[0,0,6,0,0,0,0,0,0,60000,0,6],"60":[0,0,12,0,0,0,0,0,0,80000,0,12],"70":[0,0,0,6,0,0,0,0,0,100000,0,0,6],"80":[0,0,0,12,0,0,0,0,0,120000,0,0,12]}
+}
