@@ -160,6 +160,28 @@ button:disabled {
 button:active:not(:disabled) {
   opacity: 0.77;
 }
+/* Keep labels and hit areas still on the dock and daily checklist. */
+nav button > svg,
+.task > .tick {
+  --tap-down: 0.9;
+  --tap-peak: 1.028;
+  transform-origin: center;
+}
+button:is(.row, .primary, .resource, .stock, .danger, .grow),
+a.row,
+summary {
+  --tap-down: 0.984;
+  --tap-peak: 1.005;
+}
+button:enabled:active:not(.bird, .task, nav button),
+nav button:enabled:active > svg,
+.task:enabled:active > .tick,
+summary:active,
+a.row:active,
+input[type="checkbox"]:enabled:active {
+  scale: var(--tap-down, 0.96);
+  transition: scale 75ms ease-out;
+}
 :focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
@@ -465,19 +487,10 @@ time {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--ink);
-  animation: mark 0.15s ease-out;
 }
 .task[aria-pressed="true"] span + span {
   color: var(--muted);
   text-decoration: line-through;
-}
-@keyframes mark {
-  from {
-    transform: scale(0.88);
-  }
-  to {
-    transform: none;
-  }
 }
 .editTask {
   gap: 0;
@@ -915,11 +928,13 @@ nav:empty {
 .reduced * {
   animation: none !important;
   transition: none !important;
+  scale: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
     transition: none !important;
+    scale: none !important;
   }
 }
 @media (min-width: 540px) {

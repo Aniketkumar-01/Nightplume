@@ -6,6 +6,7 @@ import { createStore, clone, demoStore } from "./storage.js";
 import { FEED_URL, safeUpdate, schedule } from "./rewards.js";
 import { clock, timeLeft, pixels } from "./clock.js";
 import { drawMeter, fillMeter } from "./meter.js";
+import { installTapFeedback } from "./tap.js";
 import { giftCodes, events } from "./planner.js";
 import { onAlert, reconcile, alertPlan } from "./alerts.js";
 import navIcons from "./nav.js";
@@ -101,6 +102,7 @@ let parent = null;
 const cacheKey = "nightplume-global-safe-1";
 const reduced = () =>
   d?.reduced || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const resumeTap = installTapFeedback(reduced);
 const ctx = {
   get d() {
     return d;
@@ -377,7 +379,7 @@ function paint() {
   const y = scrollY;
   const focus = document.activeElement?.getAttribute("data-a");
   document.documentElement.dataset.theme = d.theme;
-  document.documentElement.classList.toggle("reduced", reduced());
+  document.documentElement.classList.toggle("reduced", d.reduced);
   main.innerHTML =
     (demo ? '<div class="demo">Demo · Sample data</div>' : "") +
     screens[u.tab](ctx);
@@ -397,6 +399,7 @@ function paint() {
     })
     .join("");
   bindMeter(ctx);
+  resumeTap();
   if (focus && !dialog.open)
     [...document.querySelectorAll("[data-a]")]
       .find((x) => x.dataset.a === focus)

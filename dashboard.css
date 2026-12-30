@@ -703,18 +703,6 @@ dialog .primary {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tools button,
-  .grid button,
-  .mini button,
-  .segments button {
-    transition: transform 0.14s ease-out;
-  }
-  .tools button:active,
-  .grid button:active,
-  .mini button:active,
-  .segments button:active {
-    transform: scale(0.95);
-  }
   .poster,
   .portrait {
     transition: opacity 0.18s ease-out;
