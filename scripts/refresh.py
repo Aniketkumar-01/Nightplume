@@ -1,5 +1,6 @@
 """Build a small factual feed from public Global notices. No player data."""
 import json
+from copy import deepcopy
 import re
 import subprocess
 import sys
@@ -32,16 +33,15 @@ def clean(html):
 
 
 def notices():
-    found = {}
+    found = []
     try:
         for item in json.loads(fetch(STEAM))["appnews"]["newsitems"]:
             if item["feedname"] != "steam_community_announcements" or item["appid"] != 4508340:
                 continue
             if not re.search("Update Notice|Server Maintenance Notice", item["title"], re.I):
                 continue
-            when = datetime.fromtimestamp(item["date"], ZONE)
             text = item["contents"].replace("[/p]", "\n")
-            found[when.date()] = (item["title"], text, "https://store.steampowered.com/news/app/4508340/view/" + item["gid"])
+            found.append((item["title"], text, "https://store.steampowered.com/news/app/4508340/view/" + item["gid"]))
     except (KeyError, ValueError, subprocess.CalledProcessError) as error:
         print("Steam notices unavailable", type(error).__name__)
     try:
@@ -51,10 +51,10 @@ def notices():
                 continue
             url = NEWS + date + "/" + code + ".html"
             body = re.sub(r"<br\s*/?>|</p>", "\n", fetch(url), flags=re.I)
-            found[datetime.strptime(date, "%Y%m%d").date()] = (title, body, url)
+            found.append((title, body, url))
     except (ValueError, subprocess.CalledProcessError) as error:
         print("Publisher index unavailable", type(error).__name__)
-    return [found[k] for k in sorted(found)]
+    return found
 
 
 def iso(dt):
@@ -142,13 +142,47 @@ def reported(html):
             if tag and len(amounts) == 1 and not re.search(r"estimate|expected|paid|projection", clean(block), re.I):
                 n, kind = amounts[0]
                 out[slug(tag[1])] = {"a" if kind=="Annulith" else "d":int(n.replace(",",""))}
+    if html and not v:
+        print("::warning::Community tracker layout changed. Keeping saved reports.")
     return (v[1] if v else ""), out
+
+
+def check_sources(parts, previous):
+    # Match by the maintenance instant, not the time a news site posted the article.
+    by_time = {}
+    for part in parts:
+        k = part["version"], part["start"]
+        seen = by_time.setdefault(k, {})
+        incoming = {row["id"]: row for row in part["rows"]}
+        if len(incoming) != len(part["rows"]):
+            raise ValueError("Duplicate identifiers in a notice. Review source layout.")
+        for key, entry in incoming.items():
+            if key in seen:
+                for field in ("start", "end", "server", "a", "d"):
+                    if field in entry and field in seen[key] and entry[field] != seen[key][field]:
+                        raise ValueError("Publisher notices disagree for " + key)
+            seen[key] = {**seen.get(key, {}), **entry}
+    for patch in previous.get("patches", []):
+        for source in set(row.get("source") for row in patch["rows"]):
+            if not source or source == FORECAST:
+                continue
+            expected = {row["id"] for row in patch["rows"] if row.get("source") == source}
+            revisions = [p for p in parts if p["source"] == source]
+            if revisions:
+                actual = {r["id"] for p in revisions for r in p["rows"]}
+                if len(expected - actual) > 0.3 * len(expected):
+                    raise ValueError("Notice lost too many rows. Review source layout.")
+                if expected - actual:
+                    print("::warning::Some events disappeared. Preserving their saved entries.")
 
 
 def build(items, tracker, previous):
     reviewed = json.loads((ROOT/"data/reviewed.json").read_text())
-    patches = {p["version"]:p for p in previous.get("patches", [])}
+    patches = {p["version"]:deepcopy(p) for p in previous.get("patches", [])}
     parsed = [p for item in items if (p:=parse_notice(*item))]
+    if len(parsed) < len(items):
+        print("::warning::One or more articles could not be parsed. Check notice formatting.")
+    check_sources(parsed, previous)
     version, amounts = reported(tracker)
     if not any((p["version"] and p["end"]) or
                (not p["version"] and any(q["start"] <= p["start"] < q["end"] for q in patches.values()))
@@ -196,6 +230,22 @@ def build(items, tracker, previous):
                 continue
             r.update({field:entry[field] for field in ("a","d") if field in entry},tier="estimate",rewardSource=FORECAST)
         patch["rows"] = list(rows.values())
+        patch["region"] = "Global"
+        if extra:
+            if extra.get("region") != "Global":
+                raise ValueError("Missing Global review")
+            patch["reviewed"] = extra["reviewed"]
+            for key in ("banners", "codes"):
+                patch[key] = extra.get(key, [])
+            for row in patch["rows"]:
+                details = extra.get("details", {}).get(row["id"], {})
+                for field in ("claimEnd", "loginDays", "repeat", "milestones", "unlock"):
+                    if field in details:
+                        row[field] = details[field]
+                    else:
+                        row.pop(field, None)
+        for row in patch["rows"]:
+            row["dateTier"] = "estimate" if row.get("source") == FORECAST else "official"
     return dict(schema=1, checked=iso(datetime.now(timezone.utc)),
                 patches=sorted(patches.values(), key=lambda p:p["start"])[-4:])
 
@@ -209,4 +259,13 @@ if __name__=="__main__":
         tracker = ""
     result = build(notices(), tracker, prior)
     print([(p["version"],len(p["rows"])) for p in result["patches"]])
-    output.write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n")
+    # Validate before replacing the file. Keep v1 readers working with additive metadata.
+    validate = """import {safeUpdate} from './rewards.js';
+import fs from 'node:fs';
+const [candidate,prior] = JSON.parse(fs.readFileSync(0,'utf8'));
+if (!safeUpdate(candidate,prior.patches?prior:null)) process.exit(1)"""
+    subprocess.run(["node", "--input-type=module", "-e", validate], cwd=ROOT,
+                   input=json.dumps([result, prior]), text=True, check=True)
+    staging = output.with_suffix(".json.new")
+    staging.write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    staging.replace(output)

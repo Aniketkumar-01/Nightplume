@@ -34,6 +34,16 @@ Details: Win Annulith x9999."""
         feed=f["build"]([("Server Maintenance Notice",text,"url")],"",previous)
         self.assertEqual(feed["patches"][0]["rows"][0]["a"],300)
         self.assertEqual(feed["patches"][0]["start"],"2027-02-03T03:00Z")
+    def test_channel_disagreement_and_layout_change(self):
+        part=dict(version="1.6",start="2026-12-23T03:00Z",source="global",
+                  rows=[{"id":"a","a":200,"source":"global"},{"id":"b","a":300,"source":"global"}])
+        previous={"patches":[part]}
+        f["check_sources"]([part,dict(part,source="steam")],previous)
+        for changed in [[{"id":"a","a":600}], [part["rows"][1]], part["rows"]*2]:
+            with self.assertRaises(ValueError):
+                f["check_sources"]([part,dict(part,rows=changed)] if changed[0]["id"]=="a"
+                                   else [dict(part,rows=changed)],previous)
+
     def test_preserve_last_good_feed(self):
         with self.assertRaises(ValueError):
             f['build']([], "", {})

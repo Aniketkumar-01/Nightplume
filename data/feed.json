@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "checked": "2026-12-30T06:24Z",
+  "checked": "2026-12-30T07:46Z",
   "patches": [
     {
       "version": "1.6",
@@ -15,7 +15,8 @@
           "start": "2026-12-23T03:00Z",
           "note": "Check in-game mail. Eligibility may require a character created before Dec 23, 06:00 UTC+8.",
           "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
-          "tier": "official"
+          "tier": "official",
+          "dateTier": "official"
         },
         {
           "id": "circle-gifts",
@@ -27,7 +28,9 @@
           "d": 10,
           "note": "Log in on seven different days. Check the event screen for each day's dice.",
           "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
-          "tier": "official"
+          "tier": "official",
+          "loginDays": 7,
+          "dateTier": "official"
         },
         {
           "id": "anomaly-rumble",
@@ -40,7 +43,9 @@
           "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
           "tier": "reported",
           "a": 600,
-          "rewardSource": "https://www.ntebuild.com/pull-count"
+          "rewardSource": "https://www.ntebuild.com/pull-count",
+          "unlock": "Win a challenge match for the event title.",
+          "dateTier": "official"
         },
         {
           "id": "shadows-of-the-past",
@@ -53,7 +58,8 @@
           "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
           "tier": "reported",
           "a": 400,
-          "rewardSource": "https://www.ntebuild.com/pull-count"
+          "rewardSource": "https://www.ntebuild.com/pull-count",
+          "dateTier": "official"
         },
         {
           "id": "zeros-companion",
@@ -66,7 +72,8 @@
           "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
           "tier": "estimate",
           "a": 600,
-          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "dateTier": "official"
         },
         {
           "id": "stamina-recharge",
@@ -77,7 +84,8 @@
           "server": true,
           "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
           "tier": "official",
-          "note": "Spend double City Stamina on Hethereau Hobbies for double rewards. Times use your game server clock."
+          "note": "Spend double City Stamina on Hethereau Hobbies for double rewards. Times use your game server clock.",
+          "dateTier": "official"
         },
         {
           "id": "dvorak-super-cup",
@@ -89,7 +97,8 @@
           "kind": "event",
           "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
           "tier": "estimate",
-          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "dateTier": "estimate"
         },
         {
           "id": "teatime-treasure-hunt",
@@ -101,7 +110,8 @@
           "kind": "event",
           "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
           "tier": "estimate",
-          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "dateTier": "estimate"
         },
         {
           "id": "daily",
@@ -111,7 +121,13 @@
           "note": "Assumes 42 days at 60 Annulith. Enter the total you collected so far.",
           "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
           "tier": "estimate",
-          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "repeat": {
+            "a": 60,
+            "d": 0,
+            "days": 42
+          },
+          "dateTier": "estimate"
         },
         {
           "id": "rails",
@@ -121,7 +137,8 @@
           "note": "Assumes three full rotations. This is the least certain part of the estimate.",
           "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
           "tier": "estimate",
-          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "dateTier": "estimate"
         },
         {
           "id": "story",
@@ -131,7 +148,8 @@
           "note": "Estimated combined story, character trial and achievement rewards.",
           "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
           "tier": "estimate",
-          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "dateTier": "estimate"
         },
         {
           "id": "shops",
@@ -141,11 +159,41 @@
           "note": "Assumes you can afford the available shop exchanges.",
           "source": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
           "tier": "estimate",
-          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls"
+          "rewardSource": "https://gachafans.com/nte/news/version-1-6-events-free-annulith-and-rolls",
+          "dateTier": "estimate"
         }
       ],
       "source": "https://nte.perfectworld.com/en/article/news/gamenews/20261221/265734.html",
-      "title": "Crimson Vows and Final Bows"
+      "title": "Crimson Vows and Final Bows",
+      "region": "Global",
+      "reviewed": "2026-12-30",
+      "banners": [
+        {
+          "id": "banner-nitsa",
+          "character": "Nitsa",
+          "name": "Theory of Fluidity",
+          "start": "2026-12-23T03:00Z",
+          "end": "2027-01-12T22:00Z",
+          "unlock": "Reach Eibon Antique Shop in the Prologue.",
+          "note": "Use Solid Dice on the limited board. Check your in-game timer before spending."
+        },
+        {
+          "id": "banner-iroi",
+          "character": "Iroi",
+          "name": "The Lifeline",
+          "start": "2026-12-23T03:00Z",
+          "end": "2027-01-12T22:00Z",
+          "unlock": "Reach Eibon Antique Shop in the Prologue.",
+          "note": "Use Solid Dice on the limited board. Check your in-game timer before spending."
+        }
+      ],
+      "codes": [
+        {
+          "code": "WINTERGIFTNTE",
+          "end": "2027-01-31T16:00Z",
+          "source": "https://steamcommunity.com/app/4508340/announcements/"
+        }
+      ]
     }
   ]
 }

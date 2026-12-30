@@ -37,7 +37,10 @@ def launch(browser, directory):
         page.route("**/*", intercept)
         page.goto(ORIGIN)
         expect(page.locator("nav [aria-current=page]")).to_have_accessible_name("Home")
-        expect(page.locator(".daily")).to_be_visible()
+        expect(page.locator(".meter")).to_be_visible()
+        if page.locator("dialog[open]").count():
+            expect(page.locator("dialog")).to_contain_text("Your game server")
+            page.locator("[data-a=skipServer]").click()
         expect(page.locator("dialog")).not_to_be_visible()
         yield page
         assert not errors, errors
@@ -48,7 +51,7 @@ def launch(browser, directory):
 
 
 def open_profile(page):
-    page.get_by_role("button", name="Profile", exact=True).click()
+    page.locator("nav").get_by_role("button", name="Profile", exact=True).click()
 
 
 def edit(page):
@@ -64,7 +67,7 @@ def fail_next_write(page):
     page.evaluate("""() => {
         const set = Storage.prototype.setItem;
         Storage.prototype.setItem = function(key, value) {
-            if (key === "CapacitorStorage.nightplume-v1") {
+            if (key === "CapacitorStorage.nightplume-v2") {
                 Storage.prototype.setItem = set;
                 throw new DOMException("Storage full", "QuotaExceededError");
             }
@@ -76,7 +79,7 @@ def fail_next_write(page):
 if __name__ == "__main__":
     with sync_playwright() as pw, TemporaryDirectory() as directory:
         with launch(pw.chromium, directory) as page:
-            page.get_by_role("button", name="Spend stamina").click()
+            page.get_by_role("button", name="Spend Character Pixels").click()
             open_profile(page)
             edit(page)
             page.fill("[name=nickname]", "RavenTest")
@@ -86,7 +89,7 @@ if __name__ == "__main__":
             save(page)
 
         with launch(pw.chromium, directory) as page:
-            expect(page.get_by_role("button", name="Spend stamina")).to_have_attribute("aria-pressed", "true")
+            expect(page.get_by_role("button", name="Spend Character Pixels")).to_have_attribute("aria-pressed", "true")
             open_profile(page)
             edit(page)
             for field, value in (("nickname", "RavenTest"), ("uid", UID), ("region", "Europe"), ("favorite", "Mint")):
@@ -97,15 +100,16 @@ if __name__ == "__main__":
             page.fill("[name=nickname]", "SecondName")
             page.locator("dialog .primary").click()
             expect(page.locator("dialog [role=alert]")).to_be_visible()
-            expect(page.locator(".profileBanner h1")).to_have_text("RavenTest")
+            expect(page.locator(".profileBanner strong")).to_have_text("RavenTest")
             expect(page.locator("dialog [name=nickname]")).to_have_value("SecondName")
             save(page)
 
         with launch(pw.chromium, directory) as page:
             open_profile(page)
-            expect(page.locator(".profileBanner h1")).to_have_text("SecondName")
+            expect(page.locator(".profileBanner strong")).to_have_text("SecondName")
             page.get_by_role("button", name="Clear local data").click()
-            save(page)
+            page.locator("dialog .primary").click()
+            expect(page.locator("dialog")).to_contain_text("Your game server")
 
         with launch(pw.chromium, directory) as page:
             open_profile(page)

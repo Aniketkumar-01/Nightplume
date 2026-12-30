@@ -54,3 +54,28 @@ export function summary(p) {
     .filter(Boolean)
     .join("\n");
 }
+
+export function publicLines(a, b, fields) {
+  const lines = [
+    a.name,
+    ...[a, b]
+      .filter(Boolean)
+      .flatMap((p, i) =>
+        [
+          (b ? (i ? "B · " : "A · ") : "") + (p.label || "My build"),
+          p.arc && "Arc · " + p.arc,
+          p.set && "Cartridge · " + p.set,
+          p.modules && "Modules · " + p.modules,
+        ].filter(Boolean),
+      ),
+  ];
+  for (const r of compare(a, b || {}))
+    if (fields.includes(r.key))
+      lines.push(
+        r.label +
+          "   " +
+          r.a +
+          (b ? "   →   " + r.b + "    (" + r.change + ")" : ""),
+      );
+  return [...lines, "Nightplume · Unofficial NTE companion"];
+}

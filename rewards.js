@@ -65,7 +65,7 @@ export function schedule(feed, now = Date.now()) {
     (a, b) => Date.parse(a.start) - Date.parse(b.start),
   );
   const past = ordered.filter((p) => Date.parse(p.start) <= now);
-  const current = past.at(-1);
+  const current = past[past.length - 1];
   return {
     current: current && Date.parse(current.end) > now ? current : null,
     latest: current,
@@ -165,24 +165,149 @@ export function projection(latest, custom) {
 }
 
 // Compatible additions to the Global feed. Old snapshots have no review fields.
-export function safeUpdate(feed,previous,now=Date.now()){
- if(!validFeed(feed)||Date.parse(feed.checked)>now+36e5||feed.checked<(previous?.checked||""))return false
- const unique=x=>new Set(x).size===x.length
- if(!unique(feed.patches.map(p=>p.version)))return false
- const real=v=>dateOK(v)&&new Date(Date.parse(v.endsWith('Z')?v:v+'Z')).toISOString().slice(0,16)===v.slice(0,16)
- const basis=(v,s)=>real(v)&&v.endsWith('Z')!==!!s
- for(const p of feed.patches){
-   const old=previous?.patches.find(q=>q.version===p.version)
-   if(old&&old.rows.filter(r=>!p.rows.some(t=>t.id===r.id)).length>old.rows.length*.30)return false
-   if(!real(p.start)||!real(p.end)||p.region!==undefined&&p.region!=='Global')return false
-   if(p.reviewed!==undefined&&(!/^\d{4}-\d\d-\d\d$/.test(p.reviewed)||!real(p.reviewed+'T00:00Z')||p.reviewed>feed.checked.slice(0,10)))return false
-   for(const r of p.rows){
-     if(r.server!==undefined&&typeof r.server!=='boolean'||r.start&&!basis(r.start,r.server)||r.end&&!basis(r.end,r.server)||r.start&&r.end&&r.start>=r.end)return false
-     if(r.claimEnd&&(!r.end||!basis(r.claimEnd,r.server)||r.claimEnd<r.end))return false
-     if(r.loginDays!==undefined&&(!countOK(r.loginDays)||!r.loginDays||r.loginDays>366))return false
-     if(r.repeat&&(!countOK(r.repeat.days)||r.repeat.days>366||!r.repeat.days||!countOK(r.repeat.a)||!countOK(r.repeat.d)))return false
-     if(r.milestones!==undefined&&(!Array.isArray(r.milestones)||r.milestones.length>366||!r.milestones.every(m=>m&&typeof m.id==='string'&&/^[a-z0-9-]+$/.test(m.id)&&countOK(m.a)&&countOK(m.d)&&basis(m.at,r.server)&&m.at>=(r.start||p.start)&&m.at<(r.end||p.end))||!unique(r.milestones.map(m=>m.id))||['a','d'].some(k=>r.milestones.reduce((n,m)=>n+m[k],0)!==(r[k]||0))))return false
-   }
- }
- return !(previous?.patches||[]).some(p=>Date.parse(p.end)>now&&!feed.patches.some(q=>q.version===p.version))
+export function safeUpdate(feed, previous, now = Date.now()) {
+  if (
+    !validFeed(feed) ||
+    Date.parse(feed.checked) > now + 36e5 ||
+    feed.checked < (previous?.checked || "")
+  )
+    return false;
+  const unique = (x) => new Set(x).size === x.length;
+  if (!unique(feed.patches.map((p) => p.version))) return false;
+  const real = (v) =>
+    dateOK(v) &&
+    new Date(Date.parse(v.endsWith("Z") ? v : v + "Z"))
+      .toISOString()
+      .slice(0, 16) === v.slice(0, 16);
+  if (!real(feed.checked)) return false;
+  const basis = (v, s) => real(v) && v.endsWith("Z") !== !!s;
+  for (const p of feed.patches) {
+    const old = previous?.patches.find((q) => q.version === p.version);
+    if (
+      old &&
+      old.rows.filter((r) => !p.rows.some((t) => t.id === r.id)).length >
+        old.rows.length * 0.3
+    )
+      return false;
+    if (
+      !real(p.start) ||
+      !real(p.end) ||
+      (p.region !== undefined && p.region !== "Global")
+    )
+      return false;
+    if (
+      p.reviewed !== undefined &&
+      (!/^\d{4}-\d\d-\d\d$/.test(p.reviewed) ||
+        !real(p.reviewed + "T00:00Z") ||
+        p.reviewed > feed.checked.slice(0, 10))
+    )
+      return false;
+    if (p.banners !== undefined || p.codes !== undefined) {
+      if (!p.reviewed || p.region !== "Global") return false;
+      const banners = p.banners ?? [],
+        codes = p.codes ?? [];
+      if (
+        !Array.isArray(banners) ||
+        banners.length > 40 ||
+        !Array.isArray(codes) ||
+        codes.length > 60
+      )
+        return false;
+      if (
+        !banners.every(
+          (b) =>
+            b &&
+            typeof b.id === "string" &&
+            /^[a-z0-9-]{1,80}$/.test(b.id) &&
+            typeof b.character === "string" &&
+            b.character.length <= 60 &&
+            typeof b.name === "string" &&
+            b.name.length <= 120 &&
+            basis(b.start, b.server) &&
+            basis(b.end, b.server) &&
+            b.start < b.end &&
+            (!b.server || b.server === true),
+        )
+      )
+        return false;
+      if (!unique([...banners, ...p.rows].map((b) => b.id))) return false;
+      if (
+        !codes.every(
+          (c) =>
+            c &&
+            typeof c.code === "string" &&
+            /^[A-Z0-9_-]{2,40}$/i.test(c.code) &&
+            basis(c.end, false) &&
+            c.end > p.start &&
+            (sourceOK(c.source) ||
+              c.source ===
+                "https://steamcommunity.com/app/4508340/announcements/"),
+        ) ||
+        !unique(codes.map((c) => c.code))
+      )
+        return false;
+    }
+    for (const r of p.rows) {
+      if (
+        r.id.length > 100 ||
+        (r.dateTier !== undefined &&
+          !["estimate", "official"].includes(r.dateTier)) ||
+        (r.paid !== undefined && typeof r.paid !== "boolean")
+      )
+        return false;
+      if (r.repeat && r.milestones) return false;
+      if (
+        (r.server !== undefined && typeof r.server !== "boolean") ||
+        (r.start && !basis(r.start, r.server)) ||
+        (r.end && !basis(r.end, r.server)) ||
+        (r.start && r.end && r.start >= r.end)
+      )
+        return false;
+      if (
+        r.claimEnd &&
+        (!r.end || !basis(r.claimEnd, r.server) || r.claimEnd < r.end)
+      )
+        return false;
+      if (
+        r.loginDays !== undefined &&
+        (!countOK(r.loginDays) || !r.loginDays || r.loginDays > 366)
+      )
+        return false;
+      if (
+        r.repeat &&
+        (!countOK(r.repeat.days) ||
+          r.repeat.days > 366 ||
+          !r.repeat.days ||
+          !countOK(r.repeat.a) ||
+          !countOK(r.repeat.d))
+      )
+        return false;
+      if (
+        r.milestones !== undefined &&
+        (!Array.isArray(r.milestones) ||
+          r.milestones.length > 366 ||
+          !r.milestones.every(
+            (m) =>
+              m &&
+              typeof m.id === "string" &&
+              /^[a-z0-9-]+$/.test(m.id) &&
+              countOK(m.a) &&
+              countOK(m.d) &&
+              basis(m.at, r.server) &&
+              m.at >= (r.start || p.start) &&
+              m.at < (r.end || p.end),
+          ) ||
+          !unique(r.milestones.map((m) => m.id)) ||
+          ["a", "d"].some(
+            (k) => r.milestones.reduce((n, m) => n + m[k], 0) !== (r[k] || 0),
+          ))
+      )
+        return false;
+    }
+  }
+  return !(previous?.patches || []).some(
+    (p) =>
+      Date.parse(p.end) > now &&
+      !feed.patches.some((q) => q.version === p.version),
+  );
 }
